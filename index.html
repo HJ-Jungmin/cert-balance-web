@@ -279,6 +279,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/3}
 .todo-t tbody tr:last-child{border-bottom:0}}
 @media (max-width:520px){.todo-t tr{grid-template-columns:auto minmax(0,1fr)}.todo-t td:nth-child(6){grid-column:1/-1;grid-row:auto}.todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/-1}}
+.u-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .ct-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.ct-tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}.ct-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
 .cx-oth{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;flex-direction:column;gap:8px}.oth-cd{display:inline-flex;gap:6px;align-items:center;margin:2px 8px 2px 0}
 .oth-box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px}.oth-c{padding-left:4px}
@@ -790,7 +791,7 @@ function renderLogin(msg,mode,ok){mode=mode||'login';document.querySelector('.si
   const v=id=>(document.getElementById(id)||{}).value||'';const here=location.origin+location.pathname;
   document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const mail=v('lgMail').trim().toLowerCase();
     if(mode==='login'){const {data,error}=await sb.auth.signInWithPassword({email:mail,password:v('lgPw')});
-      if(error)return renderLogin(/confirm/i.test(error.message)?'메일 확인이 아직 안 됐습니다. 가입 메일의 확인 링크를 눌러 주세요':'메일 또는 비밀번호가 맞지 않습니다');S.session=data.session;S.as=data.session.user.id;return start()}
+      if(error)return renderLogin(/confirm/i.test(error.message)?'메일 확인이 아직 안 됐습니다. 가입 메일의 확인 링크를 눌러 주세요. 링크가 안 열리면 관리자에게 「가입 확인 처리」를 요청하세요':/rate|too many/i.test(error.message)?'잠시 뒤 다시 시도해 주세요 (시도가 너무 많습니다)':'메일 또는 비밀번호가 맞지 않습니다. 잊었으면 「비밀번호 찾기」를 누르거나 관리자에게 「임시 비밀번호」를 요청하세요');S.session=data.session;S.as=data.session.user.id;return start()}
     if(mode==='signup'){if(!SIGNUP_DOMAINS.includes(mail.split('@')[1]||''))return renderLogin(`회사 메일(${SIGNUP_DOMAINS.map(d=>'@'+d).join(', ')})로만 가입할 수 있습니다`,'signup');
       const {data,error}=await sb.auth.signUp({email:mail,password:v('lgPw'),options:{data:{name:v('lgName').trim(),note:v('lgNote').trim()},emailRedirectTo:here}});
       if(error)return renderLogin('가입하지 못했습니다: '+(/domain|회사 메일/i.test(error.message)?'회사 메일로만 가입할 수 있습니다':/registered|exists/i.test(error.message)?'이미 가입된 메일입니다. 비밀번호 찾기를 쓰세요':error.message),'signup');
@@ -807,6 +808,10 @@ async function boot(){
   if(!DB){render();return}
   // 비밀번호 재설정 메일의 링크로 들어온 경우: 새 비밀번호 화면
   if(/type=recovery/.test(location.hash+location.search)){sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')renderLogin('','newpw')});await sb.auth.getSession();return renderLogin('','newpw')}
+  // 메일 링크가 만료·이미 사용된 경우 (회사 메일 보안 검사가 링크를 먼저 열어 버리는 경우 포함)
+  const hp=new URLSearchParams((location.hash||'').replace(/^#/,'')+'&'+(location.search||'').replace(/^\?/,''));
+  if(hp.get('error')||hp.get('error_code')){const ec=hp.get('error_code')||'';history.replaceState(null,'',location.origin+location.pathname);
+    return renderLogin(/otp_expired|expired|invalid/i.test(ec+hp.get('error_description'))?'메일의 링크가 만료됐거나 이미 사용됐습니다. 가입 확인 링크였다면 그냥 로그인해 보시고, 안 되면 관리자에게 「가입 확인 처리」를 요청하세요. 비밀번호 재설정 링크였다면 「비밀번호 찾기」로 다시 받으세요.':'로그인 링크 오류: '+(hp.get('error_description')||ec))}
   const {data}=await sb.auth.getSession();
   if(!data.session)return renderLogin();
   S.session=data.session;S.as=data.session.user.id;start()}
@@ -904,6 +909,9 @@ function act(a,d){
   case 'nrKindB':nrKindSet(d.id,d.k,d.v);return;
   case 'othForm':othForm(d);return;
   case 'undo':undoStep(d);return;
+  case 'authOp':authOp(d);return;
+  case 'authCreate':authCreate();return;
+  case 'authReload':authLoad(true);render();return;
   case 'othBulkPick':othBulkPick();return;
   case 'othBulkSave':othBulkSave();return;
   case 'ctTab':S.ctTab=d.k;if(d.q!=null)S.ctQ=d.q;render();return;
@@ -2616,16 +2624,40 @@ function vUsers(){const self=DB?S.as:'u1';const staffish=users.filter(u=>u.role=
     <td class="wrap">${u.role==='client'?(DB?`<select data-chg="ucust" data-u="${u.id}" aria-label="소속 고객사"><option value="">선택</option>${customers.map(c=>`<option value="${c.id}" ${u.customer===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:CB(u.customer,true))
       :u.role==='viewer'?'<span class="muted sm">전체 조회 (처리 불가)</span>'
       :`<div class="u-cs">${customers.map(c=>{const st=c.owner===u.id?'own':(c.backups||[]).includes(u.id)?'bk':'';return `<button class="u-c ${st}" data-act="uCust" data-u="${u.id}" data-c="${c.id}" title="누를 때마다 없음 → 부담당 → 주담당">${esc(c.short||c.name)} <span>${st==='own'?'주담당':st==='bk'?'부담당':'—'}</span></button>`}).join('')}</div>`}</td>
-    <td><input type="checkbox" data-chg="active" data-u="${u.id}" ${u.active?'checked':''} ${u.id===self?'disabled':''} aria-label="${esc(u.name)} 계정 사용"></td></tr>`};
+    <td><input type="checkbox" data-chg="active" data-u="${u.id}" ${u.active?'checked':''} ${u.id===self?'disabled':''} aria-label="${esc(u.name)} 계정 사용"></td>${DB&&me().role==='admin'?`<td class="u-auth">${authCell(u)}</td>`:''}</tr>`};
+  if(DB&&me().role==='admin'&&!authInfo&&!authBusy&&!authErr)setTimeout(()=>authLoad(),0);
   return header('사용자 관리')+`${fresh.length?`<div class="panel u-alert"><b>새로 가입한 사람 ${fresh.length}명</b> — 역할을 정해 주세요. 업무를 처리하려면 「담당자」로 바꾸고 고객사를 「부담당」 또는 「주담당」으로 누르면 됩니다.</div>`:''}
   <div class="panel"><p class="lead" style="margin-top:0">역할: <b>관리자</b> 전체 처리·설정 · <b>담당자</b> 주담당·부담당 고객사 건만 처리(나머지는 조회) · <b>조회 전용</b> 전체 조회만(할 일 목록 포함, 처리 단추 없음) · <b>고객사</b> 소속 고객사 건만 조회<br>
   고객사 칸을 누를 때마다 <b>— → 부담당 → 주담당</b>으로 바뀝니다. 주담당은 고객사마다 한 명, 부담당은 여러 명 둘 수 있고 부담당도 그 고객사 건을 똑같이 처리합니다(휴가·업무 백업).</p>
-  <div class="tw"><table><thead><tr><th>이름</th><th>메일</th><th>역할</th><th>담당 고객사 (주담당 · 부담당)</th><th>사용</th></tr></thead><tbody>${[...users].sort((a,b)=>(fresh.includes(b)?1:0)-(fresh.includes(a)?1:0)).map(row).join('')}</tbody></table></div></div>
+  <div class="tw"><table><thead><tr><th>이름</th><th>메일</th><th>역할</th><th>담당 고객사 (주담당 · 부담당)</th><th>사용</th>${DB&&me().role==='admin'?`<th>로그인 ${tip('메일 인증: 가입 확인 메일의 링크를 눌렀는지 · 로그인이 안 되면 「가입 확인 처리」나 「임시 비밀번호」를 쓰세요')} <button class="lnk sm" data-act="authReload">새로 확인</button></th>`:''}</tr></thead><tbody>${[...users].sort((a,b)=>(fresh.includes(b)?1:0)-(fresh.includes(a)?1:0)).map(row).join('')}</tbody></table></div></div>
+  ${DB&&me().role==='admin'?`<div class="panel"><h2>계정 만들기 <span class="muted sm">· 관리자</span></h2><p class="note" style="margin:0 0 8px">가입 절차 없이 바로 쓸 수 있는 계정을 만듭니다(메일 인증 완료 상태). 공용 관리자 계정(예: 팀 공용 메일)이나 고객사 사용자를 만들 때 씁니다. 임시 비밀번호는 본인에게 직접 알려 주고 로그인 뒤 바꾸게 하세요.</p>
+    <div class="form"><label>메일<input id="acMail" placeholder="clinical_hj@hjcustoms.co.kr"></label><label>이름<input id="acName" placeholder="임상팀 관리자"></label>
+    <label>역할<select id="acRole">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='admin'?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>소속 고객사 (고객사 사용자만)<select id="acCust"><option value="">선택 안 함</option>${customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+    <label>임시 비밀번호 (8자 이상)<input id="acPw" type="text" autocomplete="off"></label><div><button class="btn pri" data-act="authCreate">계정 만들기</button></div></div>${authErr?`<p class="note" style="color:var(--warn)">로그인 상태를 확인하지 못했습니다: ${esc(authErr)} — clever-service 함수를 새 코드로 Deploy했는지 확인하세요.</p>`:''}</div>`:''}
   ${DB?`<div class="panel"><h2>사람 추가</h2><p class="note" style="margin:0">웹 주소에서 「회사 메일로 가입」하면 여기에 「새 가입」으로 나타납니다(회사 메일은 조회 전용으로 바로 사용, 그 밖의 메일은 「사용」을 켜 줘야 함). 고객사 사용자처럼 회사 메일이 아닌 사람은 Supabase › Authentication › Users › Invite user로 초대하고, 여기서 「사용」을 켠 뒤 역할을 「고객사」로 정합니다.</p></div>`:`<div class="panel"><h2>사용자 추가</h2><div class="form">
     <label>이름<input id="nuName" placeholder="홍길동"></label><label>메일<input id="nuMail" placeholder="name@company.example"></label>
     <label>역할<select id="nuRole">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
     <label>소속 고객사 (고객사 사용자)<select id="nuCust"><option value="">선택 안 함</option>${customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
     <div><button class="btn pri" data-act="addUser">추가</button></div></div></div>`}`}
+/* 관리자 계정 관리 (clever-service의 admin 작업 · 관리자만) */
+let authInfo=null,authBusy=false,authErr='';
+async function authCall(a){const {data,error}=await sb.functions.invoke(CFG.unipassFunction||'unipass-sync',{body:{admin:a}});if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(e){}throw new Error(m)}if(data&&data.error)throw new Error(data.error);return data}
+async function authLoad(force){if(!DB||me().role!=='admin'||authBusy||(authInfo&&!force))return;authBusy=true;try{const d=await authCall({op:'list'});authInfo=new Map(d.users.map(x=>[x.id,x]));authErr=''}catch(e){authErr=e.message}finally{authBusy=false;if(S.view==='users')render()}}
+function authCell(u){if(!DB||me().role!=='admin')return '';const a=authInfo&&authInfo.get(u.id);
+  if(!a)return `<span class="muted sm">${authErr?'확인 못 함':authBusy?'확인 중…':'—'}</span>`;
+  return `${a.confirmed?'<span class="pill p-g">메일 인증</span>':'<span class="pill p-c">메일 인증 안 됨</span>'}<div class="muted sm">${a.last?'마지막 로그인 '+fdt(a.last):'로그인한 적 없음'}</div>
+  <div class="u-acts">${!a.confirmed?`<button class="lnk sm" data-act="authOp" data-op="confirm" data-u="${u.id}" title="가입 확인 메일의 링크를 누르지 않았거나 링크가 안 열려도 바로 로그인할 수 있게 합니다">가입 확인 처리</button>`:''}
+    <button class="lnk sm" data-act="authOp" data-op="mail" data-u="${u.id}" title="그 사람 메일로 비밀번호 재설정 메일을 보냅니다">재설정 메일</button>
+    <button class="lnk sm" data-act="authOp" data-op="password" data-u="${u.id}" title="임시 비밀번호를 정해 알려 주고, 로그인 뒤 「비밀번호 찾기」로 바꾸게 합니다">임시 비밀번호</button></div>`}
+async function authOp(d){const u=users.find(x=>x.id===d.u);const here=location.origin+location.pathname;
+  try{if(d.op==='confirm'){await authCall({op:'confirm',id:u.id,email:u.email});toast(`${u.name} 가입 확인을 처리했습니다. 이제 로그인할 수 있습니다`)}
+    else if(d.op==='mail'){if(!confirm(`${u.email}로 비밀번호 재설정 메일을 보낼까요?\n메일의 링크를 누르면 ${here} 에서 새 비밀번호를 정합니다.`))return;const {error}=await sb.auth.resetPasswordForEmail(u.email,{redirectTo:here});if(error)throw error;logAudit(`비밀번호 재설정 메일 보냄 ${u.email}`);toast('재설정 메일을 보냈습니다')}
+    else if(d.op==='password'){const pw=prompt(`${u.name} (${u.email})의 임시 비밀번호 (8자 이상)\n정한 비밀번호를 본인에게 직접 알려 주세요. 로그인 뒤 「비밀번호 찾기」로 바꾸게 하세요.`,'');if(pw===null)return;if(pw.length<8)return toast('8자 이상으로 정해 주세요');await authCall({op:'password',id:u.id,email:u.email,password:pw});toast('임시 비밀번호를 정했습니다 (메일 인증도 함께 처리)')}
+    await authLoad(true)}catch(e){toast('실패: '+(/admin|알 수 없는 작업|Failed to send/i.test(e.message)?'clever-service 함수를 새 코드로 Deploy해 주세요':e.message))}}
+async function authCreate(){const g=id=>(document.getElementById(id).value||'').trim();const email=g('acMail'),name=g('acName'),role=g('acRole'),pw=g('acPw'),cu=g('acCust');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast('메일 주소를 확인해 주세요');if(pw.length<8)return toast('임시 비밀번호는 8자 이상');if(role==='client'&&!cu)return toast('고객사 사용자는 소속 고객사를 고르세요');
+  try{await authCall({op:'create',email,name,role,password:pw,customer:cu||null});toast(`${email} 계정을 만들었습니다 (${ROLES[role]}). 임시 비밀번호를 알려 주세요`);await loadAll();await authLoad(true)}catch(e){toast('실패: '+(/already|registered|exists/i.test(e.message)?'이미 가입된 메일입니다':e.message))}}
 async function uCust(uid,cid){const c=cust(cid);if(!c)return;const st=c.owner===uid?'own':(c.backups||[]).includes(uid)?'bk':'';const u=users.find(x=>x.id===uid);
   let owner=c.owner,bk=(c.backups||[]).filter(x=>x!==uid);
   if(st===''){bk=[...bk,uid]}else if(st==='bk'){if(c.owner&&c.owner!==uid&&!confirm(`${c.name} 주담당을 ${(users.find(x=>x.id===c.owner)||{}).name||'지금 담당자'}에서 ${u.name}(으)로 바꿀까요? 지금 주담당은 부담당으로 남습니다.`))return;if(c.owner&&c.owner!==uid)bk=[...bk,c.owner];owner=uid}
