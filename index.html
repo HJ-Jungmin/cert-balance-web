@@ -1829,7 +1829,7 @@ WP45722	c@roche.com"></textarea><p class="note" id="smErr" style="margin:0;color
   kitDel:d=>{if(!confirm(`「${d.k}」를 목록에서 지울까요? 이미 기록된 인보이스 수량은 그대로 남습니다.`))return;
     if(DB)return dbRun(()=>q(sb.rpc('delete_item_kit',{p_study:d.s,p_type:d.t,p_kit:d.k})));
     const n=itemKits.findIndex(y=>y.study===d.s&&y.type===d.t&&y.kit===d.k);if(n>=0)itemKits.splice(n,1);render()},
-  closeRpt:d=>closeReport(d.s)
+  closeRpt:d=>closeReport(d.s),certTrk:d=>certTracker(d.s)
 };
 function vItems(){const u=me();const Q=(S.itQ||'').toLowerCase();
   const list=studies.filter(x=>inScope(x.cust)&&(!Q||x.no.toLowerCase().includes(Q)||(cust(x.cust)||{}).name.toLowerCase().includes(Q))).sort((a,b)=>a.cust.localeCompare(b.cust)||a.no.localeCompare(b.no));
@@ -1842,7 +1842,7 @@ function vItems(){const u=me();const Q=(S.itQ||'').toLowerCase();
       <td>${u.role==='admin'?modeSel(`data-chg="studyMode" data-s="${esc(st.no)}" aria-label="${esc(st.no)} 차감 방식"`,st.mode||'',true,def):`${MODE_NAME[mode]}${st.mode?'':' <span class="muted">기본</span>'}`}</td>
       <td>${u.role==='admin'?`<select data-chg="studyIssue" data-s="${esc(st.no)}" aria-label="${esc(st.no)} 면제 발급 방식"><option value="blanket" ${st.issueMode==='blanket'||!st.issueMode?'selected':''}>일괄 발급</option><option value="per_ship" ${st.issueMode==='per_ship'?'selected':''}>건별 발급</option><option value="mixed" ${st.issueMode==='mixed'?'selected':''} title="${ISSUE_NAME.mixed}">혼합</option></select>`:({per_ship:'건별 발급',mixed:'혼합'}[st.issueMode]||'일괄 발급')}</td>
       <td class="num">${nT}</td><td class="num">${mode==='kit'?'<span class="muted">모델=Kit</span>':nK}</td>
-      <td>${canEdit(st.cust)?`<button class="btn sm" data-act="studyEdit" data-s="${esc(st.no)}">연구 수정</button> `:''}<button class="btn sm" data-act="closeRpt" data-s="${esc(st.no)}" title="운송장별 수입 이력(Type 합계 · Kit 수량)과 확인서·면제확인서 잔량을 엑셀로">수입 Tracker 엑셀</button></td></tr>`;
+      <td>${canEdit(st.cust)?`<button class="btn sm" data-act="studyEdit" data-s="${esc(st.no)}">연구 수정</button> `:''}<button class="btn sm pri" data-act="certTrk" data-s="${esc(st.no)}" title="원래 트래커 양식: 시료확인서 · 확인서별 시트(발급 내역 · 요건면제확인서별 실제 배송 · 사용/잔량)">Tracker 엑셀</button> <button class="btn sm" data-act="closeRpt" data-s="${esc(st.no)}" title="운송장별 수입 이력(Type 합계 · Kit 수량)">운송장 요약 엑셀</button></td></tr>`;
     if(!open)return head;
     const D=shipData(st.no);const ed=canEdit(st.cust);
     const body=D.types.length?D.types.map(t=>`<div class="it-type"><div><b>${esc(t.name)}</b>${mode==='kit'?' <span class="muted">(Kit 단위 모델)</span>':''}</div>
@@ -1860,6 +1860,94 @@ function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);return ne
 // 서식(색·테두리·틀 고정)을 넣을 수 있는 엑셀 도구 (SheetJS 호환)
 function loadXLSXStyle(){if(window.XLSX&&window.XLSX.__style)return Promise.resolve(window.XLSX);return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
   s.onload=()=>{window.XLSX.__style=true;ok(window.XLSX)};s.onerror=()=>no(new Error('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요'));document.head.appendChild(s)})}
+// ---- 확인서 Tracker 엑셀 (원래 관리하던 트래커 양식): 시료확인서 · 품목 목록 · 확인서별 시트(발급 내역 / 면제확인서별 실제 배송 / 면제확인서별 사용 합계) ----
+async function certTracker(no){try{toast('Tracker 엑셀을 만드는 중입니다…');await ensureLegacy(no);const X=await loadXLSXStyle();const E=X.utils.encode_col;
+  const F='맑은 고딕',bd={style:'thin',color:{rgb:'BFC5CF'}},B={top:bd,bottom:bd,left:bd,right:bd};
+  const st=(o={})=>({font:{name:F,sz:o.sz||10,bold:!!o.b,color:{rgb:o.fc||'1F2937'}},alignment:{horizontal:o.al||'center',vertical:'center',wrapText:o.wrap!==false},border:o.nb?{}:B,...(o.fill?{fill:{patternType:'solid',fgColor:{rgb:o.fill}}}:{}),...(o.nf?{numFmt:o.nf}:{})});
+  const C=(v,o={})=>v&&typeof v==='object'&&v.f?{t:'n',f:v.f,v:v.v??0,s:st({nf:'#,##0',...o})}:{v:v==null?'':v,t:typeof v==='number'?'n':'s',s:st(o)};
+  const HD={b:true,fill:'D9E1F2'},HD2={b:true,fill:'FCE4D6'},TOT={b:true,fill:'F2F2F2'},REM={b:true,fill:'FFF2CC',fc:'9C5700'};
+  const gs=certGroups(certs.filter(c=>c.study===no&&!c.exemptOnly));if(!gs.length)return toast('이 연구에 등록된 시험용의료기기확인서가 없습니다');
+  const exRows=g=>{const m=new Map();g.cs.forEach(c=>exempts.filter(e=>e.cert===c.no).forEach(e=>{const k=exBase(e.id)+'|'+(e.docNo||'');if(!m.has(k))m.set(k,{id:exBase(e.id),doc:e.docNo||'',issued:e.issued||'',expiry:e.expiry||'',by:{},ids:[]});const r=m.get(k);r.by[c.no]=(r.by[c.no]||0)+e.qty;r.ids.push(e.id);if(e.expiry>r.expiry)r.expiry=e.expiry}));
+    const out=[...m.values()].sort((a,b)=>String(a.issued).localeCompare(String(b.issued))||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+    // 관리번호가 같은 면제확인서가 둘 이상이면 발급번호로 구분 (사용 합계를 정확히 나누려고)
+    out.forEach(r=>{r.lab=out.filter(x=>x.id===r.id).length>1&&r.doc?`${r.id} / ${r.doc}`:r.id});return out};
+  const colName=c=>c.model;const label=g=>certLabel(g.base);const exp=g=>g.cs[0].end||'';
+  const wb=X.utils.book_new();
+  // ── 시트 1: 시료확인서 (확인서마다 블록: 신청수량 · 면제확인서별 수량 · Total · 잔량)
+  {const aoa=[[C(`시험용의료기기확인서/ 수입요건면제확인서 Tracker  ·  ${no}`,{b:true,sz:13,nb:true,al:'left',wrap:false})],[]];const mg=[];let maxC=7;
+    gs.forEach(g=>{const r0=aoa.length;const W=g.cs.length;maxC=Math.max(maxC,6+W);
+      aoa.push([C('접수번호',HD),C('확인서번호',HD),C('사용기간만료일자',HD),C('요건면제확인서번호',HD),C('',HD),C('신청연도',HD),...g.cs.map(c=>C(colName(c),{...HD,sz:9}))]);mg.push({s:{r:r0,c:3},e:{r:r0,c:4}});
+      aoa.push([C(''),C(label(g),{b:true}),C(exp(g)),C(''),C(''),C('신청수량',{b:true}),...g.cs.map(c=>C(c.qty,{b:true,nf:'#,##0'}))]);
+      const xs=exRows(g);const a=aoa.length;
+      (xs.length?xs:[null]).forEach(x=>aoa.push([C(''),C(''),C(''),C(x?x.lab:'',{al:'left'}),C(x&&/-(?:[CST]-)?\d{6,}|\(\d{10,}\)/.test(x.id)?'건별발행':'',{sz:9,fc:'6B7280'}),C(x?+String(x.issued).slice(0,4)||'':''),...g.cs.map(c=>x&&x.by[c.no]?C(x.by[c.no],{nf:'#,##0'}):C(''))]));
+      const z=aoa.length-1,tr=aoa.length;
+      aoa.push([C(''),C(''),C(''),C(''),C(''),C('Total',TOT),...g.cs.map((c,k)=>{const col=E(6+k);return C({f:`SUM(${col}${a+1}:${col}${z+1})`,v:xs.reduce((s,x)=>s+(x.by[c.no]||0),0)},TOT)})]);
+      aoa.push([C(''),C(''),C(''),C(''),C(''),C('잔량',REM),...g.cs.map((c,k)=>{const col=E(6+k);return C({f:`${col}${r0+2}-${col}${tr+1}`,v:c.qty-xs.reduce((s,x)=>s+(x.by[c.no]||0),0)},REM)})]);
+      aoa.push([],[])});
+    const ws=X.utils.aoa_to_sheet(aoa);ws['!merges']=mg;ws['!cols']=[{wch:14},{wch:20},{wch:14},{wch:20},{wch:9},{wch:9},...Array(maxC).fill({wch:15})];X.utils.book_append_sheet(wb,ws,'시료확인서')}
+  // ── 시트 2: 품목 목록 (확인서 · 품목 한 줄씩)
+  {const hd=['FILE NO.','Protocol No.','서류전달','접수일자','EMED접수번호','확인서번호','사용기간만료일자','ITEM','Code','HS Code','용도','시험검사예정기관'];const aoa=[hd.map(h=>C(h,HD))];
+    gs.forEach(g=>g.cs.forEach(c=>aoa.push([C(''),C(no),C(''),C(''),C(''),C(label(g)),C(c.end||''),C(c.model,{al:'left'}),C(''),C(''),C(c.purpose||''),C(c.siteName||'',{al:'left'})])));
+    const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:8},{wch:12},{wch:11},{wch:11},{wch:14},{wch:20},{wch:14},{wch:46},{wch:34},{wch:13},{wch:16},{wch:24}];X.utils.book_append_sheet(wb,ws,'품목 목록')}
+  // ── 확인서별 시트
+  const used=new Set(['시료확인서','품목 목록']);
+  const invOf=new Map(invoices.map(i=>[i.id,i]));
+  gs.forEach(g=>{const W=g.cs.length;const xs=exRows(g);const item=g.cs[0].item||g.cs[0].model;
+    let nm=((String(g.base).match(/\d{2}-\d+/)||[g.base])[0]+'_'+String(item).replace(/[\\\/?*\[\]:]/g,' ').replace(/\s+/g,'')).slice(0,31);while(used.has(nm))nm=nm.slice(0,29)+'_'+used.size;used.add(nm);
+    // 실제 배송: 차감 기록(운송장 × 면제확인서)
+    const exOfCert=new Map();g.cs.forEach(c=>exempts.filter(e=>e.cert===c.no).forEach(e=>exOfCert.set(e.id,{e,c})));const labOf=new Map();xs.forEach(x=>x.ids.forEach(id=>labOf.set(id,x.lab)));
+    const rowsM=new Map();
+    logs.filter(l=>l.type==='차감'&&!l.cancelled&&exOfCert.has(l.ex)).forEach(l=>{const i=invOf.get(l.inv);if(!i)return;const {e,c}=exOfCert.get(l.ex);const lab=labOf.get(e.id)||exBase(e.id);const k=normAwb(i.bl)+'|'+lab;
+      if(!rowsM.has(k))rowsM.set(k,{awb:i.bl||'',ex:lab,site:i.siteNo&&siteMode(no)?siteLabel(no,invSite(i)||i.siteNo):(i.siteNo||hospAbbr(i.siteHosp)||hospAbbr(i.consignee)||''),exref:i.inv||'',decl:(i.cg&&i.cg.declNo)||'',dd:String((i.cg&&i.cg.declAt)||i.declared||'').slice(0,10),date:String(i.confirmed||i.received||'').slice(0,10),by:{},inv:i});
+      const r=rowsM.get(k);r.by[c.no]=(r.by[c.no]||0)+l.qty});
+    const seen=new Set([...rowsM.values()].map(r=>normAwb(r.awb)).filter(Boolean));const mk=new Map(g.cs.map(c=>[mkey(c.model),c]));
+    legacy.filter(x=>x.study===no&&mk.has(mkey(x.model))&&!seen.has(normAwb(x.awb))).forEach((x,n)=>{const k='L|'+normAwb(x.awb)+'|'+n;const c=mk.get(mkey(x.model));const key=normAwb(x.awb)?'L|'+normAwb(x.awb):k;
+      if(!rowsM.has(key))rowsM.set(key,{awb:x.awb,ex:'도입 전 트래커',site:x.site||'',exref:x.exref||'',decl:x.decl||'',dd:'',date:x.date||'',by:{},legacy:true});const r=rowsM.get(key);r.by[c.no]=(r.by[c.no]||0)+(x.qty||0)});
+    const rows=[...rowsM.values()].sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.awb).localeCompare(String(b.awb))||String(a.ex).localeCompare(String(b.ex)));
+    // 같은 운송장의 비의료기기(요건 비대상) 품목: 운송장 첫 줄에만
+    const nrCols=[];const nrBy=new Map();const firstAwb=new Set();
+    rows.forEach(r=>{if(r.legacy||!r.inv)return;const n=normAwb(r.awb);if(firstAwb.has(n))return;firstAwb.add(n);r.nrFirst=true;
+      const it=invoices.find(v=>v.bl&&normAwb(v.bl)===n&&v.nonreq&&v.nonreq.length);if(!it)return;const m={};(it.nonreq||[]).filter(x=>!nrSkip(x)&&!x.req&&!nrKind(x)).forEach(x=>{const d=String(x.desc||'').trim();if(!d)return;m[d]=(m[d]||0)+(+x.qty||0);if(!nrCols.includes(d))nrCols.push(d)});nrBy.set(r,m)});
+    const NR=nrCols.slice(0,8);
+    const aoa=[],mg=[];const lastC=2+W+1;
+    aoa.push([C(`${no} | ${item} | 수량 tracker`,{b:true,sz:13,nb:true,al:'left',wrap:false})]);mg.push({s:{r:0,c:0},e:{r:0,c:Math.max(lastC,8)}});
+    aoa.push([C(`${label(g)} · 사용기간 ${g.cs[0].start?g.cs[0].start+' ~ ':''}${exp(g)}${g.cs[0].purpose?' · '+g.cs[0].purpose:''}${g.cs[0].siteName?' · '+g.cs[0].siteName:''} · 작성 ${ymd(NOW)}`,{nb:true,al:'left',wrap:false,fc:'6B7280'})]);
+    aoa.push([]);
+    // ① 발급 내역
+    const h1=aoa.length;aoa.push([C('업체관리번호',HD),C('발급번호',HD),...g.cs.map(c=>C(colName(c),{...HD,sz:9})),C('사용기간 만료일자',HD),C('비고',HD)]);
+    const a1=aoa.length;(xs.length?xs:[null]).forEach(x=>aoa.push([C(x?x.lab:'',{al:'left'}),C(x?x.doc:''),...g.cs.map(c=>x&&x.by[c.no]?C(x.by[c.no],{nf:'#,##0'}):C('')),C(x?x.expiry:''),C('')]));
+    const z1=aoa.length-1,T1=aoa.length;
+    aoa.push([C('',TOT),C('TOTAL',TOT),...g.cs.map((c,k)=>{const col=E(2+k);return C({f:`SUM(${col}${a1+1}:${col}${z1+1})`,v:xs.reduce((s,x)=>s+(x.by[c.no]||0),0)},TOT)}),C('',TOT),C('',TOT)]);
+    aoa.push([]);
+    // ② 실제로 배송된 수량 (운송장 × 면제확인서)
+    const t2=aoa.length;const W2=3+W+NR.length+3;aoa.push([C('실제로 배송된 수량 (요건면제확인서별)',{b:true,fill:'1F3864',fc:'FFFFFF',al:'left'}),...Array(W2-1).fill(0).map(()=>C('',{fill:'1F3864'}))]);mg.push({s:{r:t2,c:0},e:{r:t2,c:W2-1}});
+    const hA=aoa.length;aoa.push([C('Site #',HD),C('Export ref #',HD),C('요건면제확인서번호',HD),C(item,HD),...Array(W-1).fill(0).map(()=>C('',HD)),...NR.map(()=>C('비의료기기',HD2)),C('AWB#',HD),C('신고번호',HD),C('신고일',HD)]);
+    aoa.push([C('',HD),C('',HD),C('',HD),...g.cs.map(c=>C(colName(c),{...HD,sz:9})),...NR.map(d=>C(d,{...HD2,sz:9})),C('',HD),C('',HD),C('',HD)]);
+    [0,1,2].forEach(k=>mg.push({s:{r:hA,c:k},e:{r:hA+1,c:k}}));if(W>1)mg.push({s:{r:hA,c:3},e:{r:hA,c:2+W}});[0,1,2].forEach(k=>mg.push({s:{r:hA,c:3+W+NR.length+k},e:{r:hA+1,c:3+W+NR.length+k}}));
+    const a2=aoa.length;
+    (rows.length?rows:[null]).forEach((r,n)=>{const zb=r&&r.legacy?'F3F4F6':'FFFFFF';const m=r&&r.nrFirst?nrBy.get(r)||{}:{};
+      aoa.push([C(r?r.site:'',{fill:zb,sz:9}),C(r?r.exref:'',{fill:zb,sz:9}),C(r?r.ex:'',{fill:zb,b:!!r&&!r.legacy,fc:r&&r.legacy?'6B7280':'1F2937'}),...g.cs.map(c=>r&&r.by[c.no]?C(r.by[c.no],{fill:zb,nf:'#,##0'}):C('',{fill:zb})),
+        ...NR.map(d=>m[d]?C(m[d],{fill:zb,nf:'#,##0'}):C('',{fill:zb})),C(r?fmtAwb(r.awb)||r.awb:'',{fill:zb}),C(r?r.decl:'',{fill:zb,sz:9}),C(r?r.dd:'',{fill:zb})])});
+    const z2=aoa.length-1;const T2=aoa.length;
+    aoa.push([C('Total',TOT),C('',TOT),C('',TOT),...g.cs.map((c,k)=>{const col=E(3+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:rows.reduce((s,r)=>s+(r.by[c.no]||0),0)},TOT)}),...NR.map((d,k)=>{const col=E(3+W+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:0},TOT)}),C('',TOT),C('',TOT),C('',TOT)]);
+    mg.push({s:{r:T2,c:0},e:{r:T2,c:2}});
+    aoa.push([C('남은 수량 (발급 TOTAL − 배송 Total)',REM),C('',REM),C('',REM),...g.cs.map((c,k)=>C({f:`${E(2+k)}${T1+1}-${E(3+k)}${T2+1}`,v:0},REM)),...NR.map(()=>C('',REM)),C('',REM),C('',REM),C('',REM)]);mg.push({s:{r:T2+1,c:0},e:{r:T2+1,c:2}});
+    aoa.push([]);
+    // ③ 요건면제확인서별 사용 합계 (②에서 자동 합산)
+    const t3=aoa.length;aoa.push([C('요건면제확인서별 사용 · 잔량',{b:true,fill:'1F3864',fc:'FFFFFF',al:'left'}),...Array(2+W).fill(0).map(()=>C('',{fill:'1F3864'}))]);mg.push({s:{r:t3,c:0},e:{r:t3,c:2+W}});
+    aoa.push([C('요건면제확인서번호',HD),C('발급번호',HD),C('구분',HD),...g.cs.map(c=>C(colName(c),{...HD,sz:9}))]);
+    xs.forEach((x,n)=>{const ri=a1+n+1;const u0=aoa.length+1;
+      aoa.push([C(x.lab,{al:'left',b:true}),C(x.doc,{sz:9}),C('발급'),...g.cs.map((c,k)=>x.by[c.no]?C({f:`${E(2+k)}${ri}`,v:x.by[c.no]}):C(''))]);
+      aoa.push([C(''),C(''),C('사용'),...g.cs.map((c,k)=>x.by[c.no]?C({f:`SUMIF($C$${a2+1}:$C$${z2+1},$A$${u0},${E(3+k)}$${a2+1}:${E(3+k)}$${z2+1})`,v:rows.filter(r=>r.ex===x.lab).reduce((s,r)=>s+(r.by[c.no]||0),0)}):C(''))]);
+      aoa.push([C(''),C(''),C('잔량',REM),...g.cs.map((c,k)=>x.by[c.no]?C({f:`${E(3+k)}${u0}-${E(3+k)}${u0+1}`,v:0},REM):C('',REM))]);
+      mg.push({s:{r:u0-1,c:0},e:{r:u0+1,c:0}},{s:{r:u0-1,c:1},e:{r:u0+1,c:1}})});
+    if(rows.some(r=>r.legacy))aoa.push([C('※ 회색 줄은 시스템 도입 전 트래커에서 옮긴 배송 기록이라 요건면제확인서가 나뉘어 있지 않습니다.',{nb:true,al:'left',wrap:false,fc:'6B7280',sz:9})]);
+    const ws=X.utils.aoa_to_sheet(aoa);ws['!merges']=mg;
+    ws['!cols']=[{wch:22},{wch:22},{wch:20},...g.cs.map(c=>({wch:Math.max(11,Math.min(20,String(colName(c)).length*.5+6))})),...NR.map(()=>({wch:13})),{wch:15},{wch:18},{wch:11}];
+    ws['!rows']=[{hpt:22},{hpt:16},{hpt:6}];ws['!rows'][h1]={hpt:34};ws['!rows'][hA+1]={hpt:34};
+    X.utils.book_append_sheet(wb,ws,nm)});
+  X.writeFile(wb,`${no} Tracker ${ymd(NOW)}.xlsx`);track('report',null,{cust:studyCust(no)});toast('Tracker 엑셀을 내려받았습니다')}
+  catch(e){toast(e.message||String(e))}}
 // ---- 수입 Tracker 엑셀: 운송장(shipment)별로 Type 합계와 그 아래 Kit 수량을 한눈에 ----
 async function closeReport(no){try{toast('수입 Tracker 엑셀을 만드는 중입니다…');await ensureLegacy(no);const X=await loadXLSXStyle();const D=shipData(no);const c=cust(studyCust(no))||{};
   const kitsOf=t=>(D.mode==='type_kit'||D.mode==='kit')?t.kits.filter(k=>(t.kitQty[k]||0)>0||t.kits.length<=12):[];
