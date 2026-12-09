@@ -279,6 +279,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/3}
 .todo-t tbody tr:last-child{border-bottom:0}}
 @media (max-width:520px){.todo-t tr{grid-template-columns:auto minmax(0,1fr)}.todo-t td:nth-child(6){grid-column:1/-1;grid-row:auto}.todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/-1}}
+.uc-f{margin:10px 0}.uc-l{margin-bottom:4px}.uc-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:40px}.uc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface-3);border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px}.uc-in{border:0;outline:0;flex:1;min-width:160px;background:transparent;font:inherit;padding:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.u-c.vw{border-style:dashed}
 .u-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .ct-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.ct-tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}.ct-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
 .cx-oth{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;flex-direction:column;gap:8px}.oth-cd{display:inline-flex;gap:6px;align-items:center;margin:2px 8px 2px 0}
@@ -700,7 +703,7 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
   await holdP;await pdbP;await othP;
   syncPending.length=0;(sp||[]).forEach(r=>syncPending.push(r));
   kpiSegDb=!!kg;fill(kpiSegs,kg&&kg.length?kg.map(r=>({id:r.id,cust:r.customer_id||'*',k:r.seg,n:r.name,a:r.start_ev,b:r.end_ev,sort:r.sort??100,on:r.active!==false})):SEG_DEFAULT.map(x=>({...x})));
-  fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null})));
+  fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null})));
   fill(customers,cu.map(r=>({id:r.id,name:r.name,short:r.short,color:r.color,owner:r.owner,backups:r.backups||[],selfClear:r.self_clear!==false,deductMode:r.deduct_mode||'type',mailTpl:r.mail_tpl||null,pdbPrefix:r.pdb_prefix||''})));
   fill(studies,st.map(r=>({created:r.created_at||null,setupDone:r.setup_done_at||null,no:r.no,cust:r.customer_id,mode:r.deduct_mode||null,issueMode:r.issue_mode||'blanket',prefixes:r.mgmt_prefixes||[],mailTo:r.mail_to||'',mailCc:r.mail_cc||'',aliases:r.aliases||[]})));
   fill(itemKits,ik.map(r=>({study:r.study,type:r.type_model,kit:r.kit,sort:r.sort||0,aliases:r.aliases||[]})));
@@ -840,7 +843,7 @@ function kitsFor(study,model){const k=mkey(model);return itemKits.filter(x=>x.st
 function kitsOfInv(id){return invKits.filter(x=>x.inv===id)}
 function custUsesKits(cid){return (cust(cid)||{}).deductMode==='type_kit'||studies.some(s=>s.cust===cid&&s.mode==='type_kit')}
 const certCust=c=>studyCust(c.study);
-const visCust=()=>{const u=me();return u.role==='client'?customers.filter(c=>c.id===u.customer):customers};
+const visCust=()=>{const u=me();if(u.role==='client')return customers.filter(c=>c.id===u.customer);if(!u.viewCusts)return customers;return customers.filter(c=>u.viewCusts.includes(c.id)||isMineC(c,u.id))};
 // 담당 = 주담당(owner) 또는 부담당(backups). 부담당도 그 고객사 건을 똑같이 처리할 수 있음 (업무 백업)
 const isMineC=(c,uid)=>!!c&&(c.owner===(uid||S.as)||(c.backups||[]).includes(uid||S.as));
 const myCust=()=>customers.filter(c=>isMineC(c));
@@ -863,13 +866,14 @@ function stdFor(cid,seg,ref){const r=(ref||ymd(NOW)).slice(0,10);
   return pick(stds.filter(x=>x.cust===cid))||pick(stds.filter(x=>x.cust==='*'))}
 
 /* 진행 단계 */
-const STEPS=[['received','수령'],['confirmed','확인·차감'],['sent','회신·요건 전달'],['declared','수입신고'],['cleared','수리']];
+const STEPS=[['received','수령'],['confirmed','확인·차감'],['sent','회신·요건 전달'],['arrived','입항'],['declared','수입신고'],['cleared','수리']];
+const stepV=(i,k)=>k==='arrived'?EV.arrived.f(i):k==='declared'?(i.declared||(i.cg&&i.cg.declAt)||null):i[k];
 const READY=i=>['차감 완료','요건 비대상'].includes(i.status);
 function needsAction(i){return ['판독 대기','확인 필요','차감 대기','잔량 부족','확인서 없음','발급 필요','발급 신청'].includes(i.status)||(!i.cleared&&READY(i)&&!i.sent)||(i.status==='전달 대기'&&!i.sent&&!i.cleared)||(i.status==='임상의약품'&&!i.cleared)}
 function lateSeg(i){for(const s of segsFor(i.cust)){const st=stdFor(i.cust,s.k,i.received);if(!st)continue;const sp=segSpan(i,s);if(!sp)continue;const end=sp.b||iso(NOW);if(bizDays(sp.a,end)>st.days)return s.k}return null}
-function steps(i){const cur=STEPS.findIndex(s=>!i[s[0]]);const late=lateSeg(i);
-  return `<div class="steps">${STEPS.map((s,k)=>{const d=!!i[s[0]];const lt=late&&!d&&k===cur&&((late==='req'&&k<=2)||(late!=='req'&&k>=3));
-    return `<div class="st ${d?'done':''} ${k===cur?'cur':''} ${lt?'late':''}"><i></i><b>${s[1]}</b><em>${d?fdt(i[s[0]]):'—'}</em></div>`}).join('')}</div>`}
+function steps(i){const cur=STEPS.findIndex(s=>!stepV(i,s[0]));const late=lateSeg(i);
+  return `<div class="steps">${STEPS.map((s,k)=>{const d=!!stepV(i,s[0]);const lt=late&&!d&&k===cur&&((late==='req'&&k<=2)||(late!=='req'&&k>=3));
+    return `<div class="st ${d?'done':''} ${k===cur?'cur':''} ${lt?'late':''}"><i></i><b>${s[1]}</b><em>${d?(s[0]==='arrived'&&/^\d{4}-\d{2}-\d{2}$/.test(String(stepV(i,'arrived')))?String(stepV(i,'arrived')).slice(5):fdt(stepV(i,s[0]))):s[0]==='arrived'&&i.eta?'예정 '+String(i.eta).slice(5,10):'—'}</em></div>`}).join('')}</div>`}
 
 /* ---------- 동작 ---------- */
 function tick(m){NOW=new Date(NOW.getTime()+m*6e4)}
@@ -909,6 +913,9 @@ function act(a,d){
   case 'nrKindB':nrKindSet(d.id,d.k,d.v);return;
   case 'othForm':othForm(d);return;
   case 'undo':undoStep(d);return;
+  case 'ucEdit':ucEdit(d.u);return;
+  case 'ucSave':ucSave(d.u);return;
+  case 'ucDel':S.uc[d.k].delete(d.c);ucRender();return;
   case 'authOp':authOp(d);return;
   case 'authCreate':authCreate();return;
   case 'authReload':authLoad(true);render();return;
@@ -1020,6 +1027,7 @@ function change(k,el){if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x
   if(k==='ctOld'){S.ctOld=el.checked;render();return}
   if(k==='upExp'){S.upExp=el.checked;render();return}
   if(k==='todoQ'){S.todoQ=el.value;render();return}
+  if(k==='ucAll'){S.uc.all=el.checked;ucRender();return}
   if(k==='nrKind'){nrKindSet(el.dataset.id,el.dataset.k,el.value);return}
   if(k==='todoDK'){S.todoDK=el.value;render();return}if(k==='todoD1'){S.todoD1=el.value;render();return}if(k==='todoD2'){S.todoD2=el.value;render();return}
   if(k==='todoQF'){S.todoQF=el.value;render();const f=document.getElementById('todoQ');if(f)f.focus();return}
@@ -1609,7 +1617,7 @@ function vTodo(){
     ${dOn?`<span class="muted">${esc((TODO_DK.find(x=>x[0]===DK)||[])[1])} ${esc(D1||'처음')} ~ ${esc(D2||'오늘')} · ${new Set(list.map(gkey)).size}건 · 기간과 상관없이 찾습니다</span> <button class="btn sm" data-act="todoDClear">날짜 지우기</button>`:''}</div>`;
   const search=`<div class="bar" style="margin:0 0 10px"><select data-chg="todoQF" aria-label="검색 항목" style="width:auto">${QFS.map(([k,l])=>`<option value="${k}" ${QF===k?'selected':''}>${l}</option>`).join('')}</select><input id="todoQ" type="search" data-chg="todoQ" data-live="1" value="${esc(S.todoQ||'')}" placeholder="검색어 입력 · ${esc((QFS.find(x=>x[0]===QF)||QFS[0])[1])}" aria-label="검색어" style="flex:1;min-width:0;max-width:420px">${Q?`<span class="muted">「${esc(Q)}」 검색 결과 ${list.length}건 · 기간과 상관없이 찾습니다</span> <button class="btn sm" data-act="todoQClear">검색 지우기</button>`:''}</div>`;
   const pl=since&&!(START&&since<new Date(START+'T00:00:00'))?`${fdt(iso(since)).slice(0,5)}부터 오늘까지`:START?`운영 시작일(${START.slice(5)})부터 오늘까지`:'전체 기간';
-  return header('할 일',ro?'<span class="muted sm">조회 전용 · 진행 단계 · 리드타임만 볼 수 있습니다</span>':`${pdbBtn()}${!isClient()?'<button class="btn" data-act="xlOpen" title="할 일 목록을 고객사가 관리하는 엑셀(JANSSEN Import Data List · ROCHE SCHEDULE) 열 순서로 복사해 이어 붙입니다">고객사 엑셀에 이어 쓰기</button> ':''}<button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="미처리 건의 입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`+(DB?'':` <button class="btn" data-act="newmail">새 인보이스 메일 받기</button>`))+
+  return header('할 일',ro?`<span class="muted sm">조회 전용 · 진행 단계 · 리드타임</span> <button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`:`${pdbBtn()}${!isClient()?'<button class="btn" data-act="xlOpen" title="할 일 목록을 고객사가 관리하는 엑셀(JANSSEN Import Data List · ROCHE SCHEDULE) 열 순서로 복사해 이어 붙입니다">고객사 엑셀에 이어 쓰기</button> ':''}<button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="미처리 건의 입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`+(DB?'':` <button class="btn" data-act="newmail">새 인보이스 메일 받기</button>`))+
   `<div class="bar">${scope}${scope?'<span style="width:8px"></span>':''}${custChips()}</div>
   <div class="bar">${dchip(1,'오늘')}${dchip(7,'최근 7일')}${dchip(30,'최근 30일')}${dchip(0,START?'시작일부터':'전체')}<span style="width:12px"></span>${schip('all','모두',pend.length+done.length)}${schip('todo','처리할 일',pend.length)}${schip('done','완료',done.length)}</div>
   <div class="tabs" role="tablist">${ro?'':`<button role="tab" class="tab ${tab==='list'?'on':''}" data-act="todoTab" data-t="list" aria-selected="${tab==='list'}">할 일 목록</button>`}<button role="tab" class="tab ${tab==='flow'?'on':''}" data-act="todoTab" data-t="flow" aria-selected="${tab==='flow'}">진행 단계 · 리드타임</button></div>
@@ -2452,7 +2460,7 @@ function leadInfo(i){const end=i.cleared||iso(NOW);const lt=bizDays(i.received,e
 function flowTable(list0){if(!list0.length)return '';
   // 같은 운송장의 품목 줄은 한 줄로: 가장 덜 진행된 품목 기준으로 단계 표시
   const gm=new Map();list0.forEach(i=>{const k=i.bl?`${i.carrier}|${i.bl}|${i.cust}`:'#'+i.id;if(!gm.has(k))gm.set(k,[]);gm.get(k).push(i)});
-  const prog=x=>STEPS.findIndex(s=>!x[s[0]]);const pr=x=>{const p=prog(x);return p<0?99:p};
+  const prog=x=>STEPS.findIndex(s=>!stepV(x,s[0]));const pr=x=>{const p=prog(x);return p<0?99:p};
   const list=[...gm.values()].map(g=>{const r=g.slice().sort((a,b)=>pr(a)-pr(b)||a.id-b.id)[0];return Object.assign(Object.create(Object.getPrototypeOf(r)),r,{_n:g.length,_studies:[...new Set(g.map(x=>x.study||x.docProto).filter(Boolean))].join(', ')})});
   return `<div class="legend" style="margin-bottom:8px"><span><span class="sw" style="background:var(--accent)"></span>끝난 단계</span><span><span class="sw" style="background:var(--warn)"></span>기준을 넘긴 단계</span><span class="muted sm">리드타임은 영업일(하루 9시간) 기준</span></div>
   <div class="tw"><table class="flow-t"><thead><tr><th>수신</th><th>고객사</th><th>운송장</th><th>진행</th><th class="num">리드타임</th><th>기준</th></tr></thead><tbody>${list.map(i=>{const L=leadInfo(i);
@@ -2466,7 +2474,7 @@ function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter
   <div style="overflow-x:auto">${steps(i)}</div>
   <h4 class="dt-h">품목</h4>
   <div class="tw dt-tw"><table class="dt-items"><colgroup><col style="width:17%"><col style="width:26%"><col style="width:7%"><col style="width:12%"><col style="width:21%"><col style="width:17%"></colgroup><thead><tr><th>연구번호</th><th>모델</th><th class="num">수량</th><th>상태</th><th>사용 면제확인서 (발급번호)</th><th>처리</th></tr></thead><tbody>${all.map(x=>`<tr><td class="mono" data-l="연구번호">${esc(x.study||x.docProto||'—')}</td><td class="wrapc" data-l="모델">${catOf(x)==='drug'&&x.drug?esc(drugName(x))+`<div class="muted sm">${esc([x.drug.batch&&'Batch '+x.drug.batch,x.drug.expiry&&'유효 '+x.drug.expiry,x.drug.std_no&&'표준통관예정보고 '+x.drug.std_no+(x.drug.std_valid?` (~${x.drug.std_valid})`:'')].filter(Boolean).join(' · '))}</div>`:esc(x.model||'—')}${kitsOfInv(x.id).length?`<div class="muted sm">${kitsOfInv(x.id).map(k=>`${esc(k.kit)} ${k.qty}`).join(' · ')}</div>`:''}</td><td class="num mono" data-l="수량">${x.qty??''}</td><td data-l="상태">${pill(x.status)}</td>
-    <td class="mono sm" data-l="면제확인서">${usedParts(x).map(p=>`${esc(p.id)}${p.docNo?` <span class="muted">(${esc(p.docNo)})</span>`:''}${p.qty?` × ${p.qty}`:''}`).join('<br>')||'—'}</td><td class="dt-act" data-l="처리">${needsAction(x)?actionFor(x):'<span class="muted sm">—</span>'}${canEdit(x.cust)&&all.length>1&&undoLabel(x,true)?` <button class="lnk sm" data-act="undo" data-id="${x.id}" data-item="1" title="이 품목만 되돌리기: ${esc(undoLabel(x,true))}">↶ 이 품목만</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+    <td class="mono sm" data-l="면제확인서">${usedParts(x).map(p=>`${DB&&(exempts.find(e=>e.id===p.id)||{}).pdfPath?`<button class="lnk mono" data-act="exOpen" data-id="${esc(p.id)}" title="수입요건면제확인서 PDF 열기">📄 ${esc(p.id)}</button>`:esc(p.id)}${p.docNo?` <span class="muted">(${esc(p.docNo)})</span>`:''}${p.qty?` × ${p.qty}`:''}`).join('<br>')||'—'}</td><td class="dt-act" data-l="처리">${needsAction(x)?actionFor(x):'<span class="muted sm">—</span>'}${canEdit(x.cust)&&all.length>1&&undoLabel(x,true)?` <button class="lnk sm" data-act="undo" data-id="${x.id}" data-item="1" title="이 품목만 되돌리기: ${esc(undoLabel(x,true))}">↶ 이 품목만</button>`:''}</td></tr>`).join('')}</tbody></table></div>
   ${(()=>{const nr=((all.find(x=>x.nonreq&&x.nonreq.length)||{}).nonreq||[]).filter(x=>!nrSkip(x));if(!nr.length)return '';return `<h4 class="dt-h">요건 비대상 · 다른 요건 품목 <span class="muted sm">· 의료기기 차감 없음${nr.some(x=>!x.known)?' · 점선은 처음 보는 품명(확인 필요)':''}</span></h4><div class="nr-list">${nr.map(x=>`<span class="${x.req?'req':x.known?'':'unk'}" title="${x.req?'요건 대상으로 기억한 품명 (품목으로 추가됨)':x.sec==='box'?'Boxes, including — 포장재 (비대상)':x.known?'비대상으로 아는 품명':x.sec==='extra'?'Extra materials — 요건 대상인지 확인 필요':'등록 모델에 없는 품명'}">${nrKind(x)?`<b class="sm">${OTH[nrKind(x)].n}</b> `:x.sec==='extra'?'<b class="sm">Extra</b> ':x.sec==='table'&&!x.known&&!x.req?'<b class="sm">확인</b> ':''}${esc(x.desc)}${x.qty?` × ${x.qty}`:''}</span>`).join('')}</div>`})()}
   ${othSection(i)}
   <h4 class="dt-h">유니패스 통관</h4>
@@ -2512,7 +2520,7 @@ Object.assign(KITACT,{deductAll:async d=>{const ids=d.ids.split(',').map(Number)
   mtImport:()=>mtImport(),pendOpen:()=>openPending(),pendResolve:d=>pendResolve(d.m),certAdd:()=>openCertAdd(),certPdfUp:d=>{const c=certs.find(x=>x.no===d.no);if(!c)return;const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf';
     inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;certPdfFile(c.no,f)};inp.click()},
   caSkip:()=>{(S.caQueue||[]).shift();closeModal();if((S.caQueue||[]).length)setTimeout(caNext,200);else toast('시험용의료기기확인서 PDF 확인을 마쳤습니다')},certPdf:d=>{const c=certs.find(x=>x.no===d.no);if(!c||!c.pdfPath||!sb)return;const w=window.open('','_blank');sb.storage.from('invoices').createSignedUrl(c.pdfPath,600).then(({data,error})=>{if(error||!data){if(w)w.close();toast('PDF를 열지 못했습니다')}else if(w)w.location=data.signedUrl;else location.href=data.signedUrl})},caRow:()=>caAddRow(),caTypes:()=>caTypes(),caSave:()=>caSave(),caDel:d=>{const r=document.querySelector(`[data-ca="${d.k}"]`);if(r)r.remove()},mtApply:()=>mtApply(),ctAllG:()=>{S.ctAllG=!S.ctAllG;render()},ctAcc:d=>{S.open[d.k]=d.o!=='1';render()},ctPast:d=>{S.open[d.k]=!S.open[d.k];render()},ctSel:d=>{S.ctSel=d.s;render();const r=document.querySelector('.cx-r');if(r&&d.s)r.scrollTop=0},ctF:d=>{S.ctF=d.v;render()},
-  exPdfEdit:d=>exPdfEdit(exempts.find(x=>x.id===d.id)),exPdfUp:d=>{closeModal();exPdfUp(exempts.find(x=>x.id===d.id))},exPdfUnlink:d=>{const e=exempts.find(x=>x.id===d.id);if(!e||!confirm(`${exBase(e.id)}에 연결된 PDF를 뺄까요? (파일은 남아 있고, 다시 등록할 수 있습니다)`))return;closeModal();const fam=exFamily(e);dbRun(async()=>{await q(sb.rpc('set_exempt_pdf',{p_ids:fam.map(x=>x.id),p_path:''}));logAudit(`면제확인서 PDF 해제 ${exBase(e.id)}`);toast('PDF 연결을 뺐습니다')})},exPdfOpen:d=>exPdfOpen(exempts.find(x=>x.id===d.id)),exPdfBulk:()=>S.view==='certs'&&S.ctTab==='other'?othBulkPick():exPdfBulk(),exPdfBulkSave:()=>exPdfBulkSave(),
+  exPdfEdit:d=>exPdfEdit(exempts.find(x=>x.id===d.id)),exOpen:d=>exPdfOpen(exempts.find(x=>x.id===d.id)),exPdfUp:d=>{closeModal();exPdfUp(exempts.find(x=>x.id===d.id))},exPdfUnlink:d=>{const e=exempts.find(x=>x.id===d.id);if(!e||!confirm(`${exBase(e.id)}에 연결된 PDF를 뺄까요? (파일은 남아 있고, 다시 등록할 수 있습니다)`))return;closeModal();const fam=exFamily(e);dbRun(async()=>{await q(sb.rpc('set_exempt_pdf',{p_ids:fam.map(x=>x.id),p_path:''}));logAudit(`면제확인서 PDF 해제 ${exBase(e.id)}`);toast('PDF 연결을 뺐습니다')})},exPdfOpen:d=>exPdfOpen(exempts.find(x=>x.id===d.id)),exPdfBulk:()=>S.view==='certs'&&S.ctTab==='other'?othBulkPick():exPdfBulk(),exPdfBulkSave:()=>exPdfBulkSave(),
   replyCancel:d=>{const i=invoices.find(x=>x.id===+d.id);const ids=[...new Set([i.id,...sibs(i).filter(x=>!x.sent&&x.replyStatus==='발송 대기').map(x=>x.id)])];
     if(!DB){ids.forEach(id=>{const x=invoices.find(y=>y.id===id);if(x)x.replyStatus=null});closeModal();render();return toast('회신 대기를 취소했습니다')}
     dbRun(async()=>{await q(sb.from('invoices').update({reply_status:null}).in('id',ids).is('sent',null));closeModal();toast('회신 대기를 취소했습니다. 다시 회신할 수 있습니다')})},srTab:d=>{S.srTab=d.t;openShipReg(invoices.find(x=>x.id===+d.id))},srSave,srApply:d=>srApply(d),srSyncNow:d=>{srSyncNow(d)},srApplyCancel:d=>srApplyCancel(d),cgAll:()=>cgRun(true),fwSend,setCat,cgOne:async d=>{try{toast('유니패스 조회 중…');await cgFetch([+d.id]);toast('유니패스 정보를 새로 가져왔습니다');const i=invoices.find(x=>x.id===+d.id);render();openDetail(i)}catch(e){toast('유니패스 조회 실패: '+(e.message||e))}}});
@@ -2622,13 +2630,12 @@ function vUsers(){const self=DB?S.as:'u1';const staffish=users.filter(u=>u.role=
     return `<tr${isNew?' class="u-new"':''}><td><b>${esc(u.name)}</b>${isNew?' <span class="pill p-a">새 가입</span>':''}${u.note?`<div class="sm" style="color:var(--accent)">요청: ${esc(u.note)}</div>`:''}</td><td class="mono sm">${esc(u.email)}</td>
     <td><select data-chg="role" data-u="${u.id}" aria-label="${esc(u.name)} 역할" ${u.id===self?'disabled':''}>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td class="wrap">${u.role==='client'?(DB?`<select data-chg="ucust" data-u="${u.id}" aria-label="소속 고객사"><option value="">선택</option>${customers.map(c=>`<option value="${c.id}" ${u.customer===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:CB(u.customer,true))
-      :u.role==='viewer'?'<span class="muted sm">전체 조회 (처리 불가)</span>'
-      :`<div class="u-cs">${customers.map(c=>{const st=c.owner===u.id?'own':(c.backups||[]).includes(u.id)?'bk':'';return `<button class="u-c ${st}" data-act="uCust" data-u="${u.id}" data-c="${c.id}" title="누를 때마다 없음 → 부담당 → 주담당">${esc(c.short||c.name)} <span>${st==='own'?'주담당':st==='bk'?'부담당':'—'}</span></button>`}).join('')}</div>`}</td>
+      :ucSummary(u)}</td>
     <td><input type="checkbox" data-chg="active" data-u="${u.id}" ${u.active?'checked':''} ${u.id===self?'disabled':''} aria-label="${esc(u.name)} 계정 사용"></td>${DB&&me().role==='admin'?`<td class="u-auth">${authCell(u)}</td>`:''}</tr>`};
   if(DB&&me().role==='admin'&&!authInfo&&!authBusy&&!authErr)setTimeout(()=>authLoad(),0);
   return header('사용자 관리')+`${fresh.length?`<div class="panel u-alert"><b>새로 가입한 사람 ${fresh.length}명</b> — 역할을 정해 주세요. 업무를 처리하려면 「담당자」로 바꾸고 고객사를 「부담당」 또는 「주담당」으로 누르면 됩니다.</div>`:''}
   <div class="panel"><p class="lead" style="margin-top:0">역할: <b>관리자</b> 전체 처리·설정 · <b>담당자</b> 주담당·부담당 고객사 건만 처리(나머지는 조회) · <b>조회 전용</b> 전체 조회만(할 일 목록 포함, 처리 단추 없음) · <b>고객사</b> 소속 고객사 건만 조회<br>
-  고객사 칸을 누를 때마다 <b>— → 부담당 → 주담당</b>으로 바뀝니다. 주담당은 고객사마다 한 명, 부담당은 여러 명 둘 수 있고 부담당도 그 고객사 건을 똑같이 처리합니다(휴가·업무 백업).</p>
+  「고객사 지정」을 누르면 <b>주담당 · 부담당 · 조회</b> 칸에 고객사 이름을 입력해 넣습니다(고객사가 많아도 이름 몇 글자로 찾기). 주담당은 고객사마다 한 명, 부담당은 여러 명 둘 수 있으며 부담당도 그 고객사 건을 똑같이 처리합니다(휴가·업무 백업). 「모든 고객사 조회」를 끄면 지정한 고객사만 그 사람 화면에 나옵니다.</p>
   <div class="tw"><table><thead><tr><th>이름</th><th>메일</th><th>역할</th><th>담당 고객사 (주담당 · 부담당)</th><th>사용</th>${DB&&me().role==='admin'?`<th>로그인 ${tip('메일 인증: 가입 확인 메일의 링크를 눌렀는지 · 로그인이 안 되면 「가입 확인 처리」나 「임시 비밀번호」를 쓰세요')} <button class="lnk sm" data-act="authReload">새로 확인</button></th>`:''}</tr></thead><tbody>${[...users].sort((a,b)=>(fresh.includes(b)?1:0)-(fresh.includes(a)?1:0)).map(row).join('')}</tbody></table></div></div>
   ${DB&&me().role==='admin'?`<div class="panel"><h2>계정 만들기 <span class="muted sm">· 관리자</span></h2><p class="note" style="margin:0 0 8px">가입 절차 없이 바로 쓸 수 있는 계정을 만듭니다(메일 인증 완료 상태). 공용 관리자 계정(예: 팀 공용 메일)이나 고객사 사용자를 만들 때 씁니다. 임시 비밀번호는 본인에게 직접 알려 주고 로그인 뒤 바꾸게 하세요.</p>
     <div class="form"><label>메일<input id="acMail" placeholder="clinical_hj@hjcustoms.co.kr"></label><label>이름<input id="acName" placeholder="임상팀 관리자"></label>
@@ -2658,6 +2665,45 @@ async function authOp(d){const u=users.find(x=>x.id===d.u);const here=location.o
 async function authCreate(){const g=id=>(document.getElementById(id).value||'').trim();const email=g('acMail'),name=g('acName'),role=g('acRole'),pw=g('acPw'),cu=g('acCust');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast('메일 주소를 확인해 주세요');if(pw.length<8)return toast('임시 비밀번호는 8자 이상');if(role==='client'&&!cu)return toast('고객사 사용자는 소속 고객사를 고르세요');
   try{await authCall({op:'create',email,name,role,password:pw,customer:cu||null});toast(`${email} 계정을 만들었습니다 (${ROLES[role]}). 임시 비밀번호를 알려 주세요`);await loadAll();await authLoad(true)}catch(e){toast('실패: '+(/already|registered|exists/i.test(e.message)?'이미 가입된 메일입니다':e.message))}}
+/* 담당 · 조회 고객사 지정 (한 사람에 여러 고객사) */
+function ucSummary(u){const own=customers.filter(c=>c.owner===u.id),bk=customers.filter(c=>(c.backups||[]).includes(u.id)&&c.owner!==u.id);
+  const vw=u.viewCusts?customers.filter(c=>u.viewCusts.includes(c.id)&&!own.includes(c)&&!bk.includes(c)):null;
+  const chip=(c,l,cls)=>`<span class="u-c ${cls}" title="${esc(c.name)}">${esc(c.short||c.name)} <span>${l}</span></span>`;
+  return `<div class="u-cs">${own.map(c=>chip(c,'주담당','own')).join('')}${u.role!=='viewer'?bk.map(c=>chip(c,'부담당','bk')).join(''):''}${vw?vw.map(c=>chip(c,'조회','vw')).join(''):`<span class="muted sm">${own.length||bk.length?'그 밖의 고객사 ':''}전체 조회</span>`}
+    ${DB&&me().role==='admin'||!DB?`<button class="btn sm" data-act="ucEdit" data-u="${u.id}">고객사 지정</button>`:''}</div>`}
+function ucEdit(uid){const u=users.find(x=>x.id===uid);if(!u)return;
+  S.uc={uid,own:new Set(customers.filter(c=>c.owner===uid).map(c=>c.id)),bk:new Set(customers.filter(c=>(c.backups||[]).includes(uid)&&c.owner!==uid).map(c=>c.id)),
+    vw:new Set(u.viewCusts?u.viewCusts.filter(id=>!customers.some(c=>c.id===id&&(c.owner===uid||(c.backups||[]).includes(uid)))):[]),all:!u.viewCusts};ucRender()}
+function ucRender(){const U=S.uc;const u=users.find(x=>x.id===U.uid);const viewer=u.role==='viewer';const nm=id=>{const c=cust(id);return c?(c.short||c.name):id};
+  const field=(k,l,hint)=>`<div class="uc-f"><div class="uc-l"><b>${l}</b> <span class="muted sm">${hint}</span></div><div class="uc-box">${[...U[k]].map(id=>`<span class="uc-chip"><span class="cb c${(cust(id)||{}).color}" aria-hidden="true"></span>${esc(nm(id))}<button class="lnk" data-act="ucDel" data-k="${k}" data-c="${esc(id)}" aria-label="${esc(nm(id))} 빼기">×</button></span>`).join('')}
+    <input class="uc-in" data-k="${k}" list="ucList" placeholder="${U[k].size?'+ 추가':'고객사 이름을 입력해 고르세요'}" aria-label="${l} 고객사 추가"></div></div>`;
+  openModal(`<h3>${esc(u.name)} · 고객사 지정 <span class="muted sm">${ROLES[u.role]}</span></h3>
+  <datalist id="ucList">${customers.map(c=>`<option value="${esc(c.short||c.name)}">${esc(c.name)}${c.owner&&c.owner!==U.uid?' · 주담당 '+esc((users.find(x=>x.id===c.owner)||{}).name||''):''}</option>`).join('')}</datalist>
+  ${viewer?'':field('own','주담당','고객사마다 한 명 · 다른 사람이 주담당이면 그 사람은 부담당으로')+field('bk','부담당','처리 가능 · 휴가·업무 백업')}
+  <div class="uc-f"><div class="uc-l"><b>조회</b> <span class="muted sm">보기만</span> <label class="sm" style="margin-left:10px"><input type="checkbox" data-chg="ucAll" ${U.all?'checked':''}> 모든 고객사 조회 (앞으로 생기는 고객사 포함)</label></div>
+    ${U.all?'<div class="uc-box muted sm" style="padding:8px">전체 고객사를 볼 수 있습니다. 특정 고객사만 보게 하려면 체크를 끄세요.</div>':`<div class="uc-box">${[...U.vw].map(id=>`<span class="uc-chip"><span class="cb c${(cust(id)||{}).color}" aria-hidden="true"></span>${esc(nm(id))}<button class="lnk" data-act="ucDel" data-k="vw" data-c="${esc(id)}" aria-label="빼기">×</button></span>`).join('')}<input class="uc-in" data-k="vw" list="ucList" placeholder="+ 추가" aria-label="조회 고객사 추가"></div>`}</div>
+  <p class="note sm" style="margin:6px 0 0">고객사 이름 칸에 몇 글자만 치면 목록이 뜹니다. 한 고객사는 주담당·부담당·조회 중 한 곳에만 들어갑니다.</p>
+  <div class="bar" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="ucSave" data-u="${U.uid}">저장</button></div>`);
+  const f=document.querySelector('.uc-in[data-k="'+(S.ucFocus||'own')+'"]');if(f&&S.ucFocus)f.focus();S.ucFocus=null}
+function ucAdd(k,val){const v=String(val||'').trim().toLowerCase();if(!v)return;const c=customers.find(c=>(c.short||'').toLowerCase()===v||c.name.toLowerCase()===v)||customers.find(c=>(c.short||c.name).toLowerCase().startsWith(v));
+  if(!c)return toast('그런 고객사가 없습니다');const U=S.uc;['own','bk','vw'].forEach(x=>U[x].delete(c.id));U[k].add(c.id);S.ucFocus=k;ucRender()}
+document.addEventListener('change',e=>{const el=e.target.closest('.uc-in');if(el)ucAdd(el.dataset.k,el.value)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('.uc-in');if(el&&e.key==='Enter'){e.preventDefault();ucAdd(el.dataset.k,el.value)}});
+async function ucSave(uid){const u=users.find(x=>x.id===uid);const U=S.uc;const pick=c=>U.own.has(c.id)?'own':U.bk.has(c.id)?'bk':(U.all||U.vw.has(c.id))?'vw':'no';
+  const all=U.all;const changes=[];const msgs=[];
+  for(const c of customers){const v=pick(c);let owner=c.owner,bk=(c.backups||[]).filter(x=>x!==uid);
+    if(v==='own'){if(c.owner&&c.owner!==uid){bk=[...bk,c.owner];msgs.push(`${c.short||c.name}: 주담당 ${(users.find(x=>x.id===c.owner)||{}).name||''} → 부담당`)}owner=uid}
+    else if(v==='bk'){if(c.owner===uid){if(!bk.length)return toast(`${c.short||c.name}: 다른 부담당이 없어 주담당을 내려놓을 수 없습니다. 다른 사람을 먼저 주담당으로 정하세요`);owner=bk[0];bk=bk.slice(1)}bk=[...bk,uid]}
+    else{if(c.owner===uid){if(!bk.length)return toast(`${c.short||c.name}: 주담당은 비워 둘 수 없습니다. 다른 사람을 먼저 주담당으로 정하세요`);owner=bk[0];bk=bk.slice(1)}}
+    const same=owner===c.owner&&JSON.stringify([...bk].sort())===JSON.stringify([...(c.backups||[])].sort());if(!same)changes.push({c,owner,bk})}
+  const view=all?null:customers.filter(c=>pick(c)!=='no').map(c=>c.id);
+  if(msgs.length&&!confirm('주담당이 바뀝니다:\n'+msgs.join('\n')+'\n\n저장할까요?'))return;
+  if(!DB){changes.forEach(x=>{x.c.owner=x.owner;x.c.backups=x.bk});u.viewCusts=view;closeModal();render();return}
+  try{for(const x of changes)await q(sb.rpc('set_customer_staff',{p_cust:x.c.id,p_owner:x.owner,p_backups:x.bk}));
+    const pv=await sb.from('profiles').update({view_custs:view}).eq('id',uid);if(pv.error&&!/view_custs/.test(pv.error.message))throw pv.error;
+    logAudit(`${u.name} 고객사 지정: ${customers.map(c=>`${c.short||c.name} ${({own:'주담당',bk:'부담당',vw:'조회',no:'안 봄'})[pick(c)]}`).join(' · ')}${all?' (그 밖 전체 조회)':''}`);
+    await loadAll();closeModal();toast(pv.error?'담당은 저장했습니다. 「볼 수 있는 고객사」는 upgrade-52.sql 실행 뒤 저장됩니다':'고객사 지정을 저장했습니다');render()}
+  catch(e){toast('저장 실패: '+(/set_customer_staff|function/i.test(e.message)?'upgrade-39.sql을 먼저 실행해 주세요':e.message))}}
 async function uCust(uid,cid){const c=cust(cid);if(!c)return;const st=c.owner===uid?'own':(c.backups||[]).includes(uid)?'bk':'';const u=users.find(x=>x.id===uid);
   let owner=c.owner,bk=(c.backups||[]).filter(x=>x!==uid);
   if(st===''){bk=[...bk,uid]}else if(st==='bk'){if(c.owner&&c.owner!==uid&&!confirm(`${c.name} 주담당을 ${(users.find(x=>x.id===c.owner)||{}).name||'지금 담당자'}에서 ${u.name}(으)로 바꿀까요? 지금 주담당은 부담당으로 남습니다.`))return;if(c.owner&&c.owner!==uid)bk=[...bk,c.owner];owner=uid}
