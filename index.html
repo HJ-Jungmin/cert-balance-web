@@ -711,8 +711,8 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
   await holdP;await pdbP;await othP;await siteP;
   syncPending.length=0;(sp||[]).forEach(r=>syncPending.push(r));
   kpiSegDb=!!kg;fill(kpiSegs,kg&&kg.length?kg.map(r=>({id:r.id,cust:r.customer_id||'*',k:r.seg,n:r.name,a:r.start_ev,b:r.end_ev,sort:r.sort??100,on:r.active!==false})):SEG_DEFAULT.map(x=>({...x})));
-  fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null})));
-  fill(customers,cu.map(r=>({id:r.id,name:r.name,short:r.short,color:r.color,owner:r.owner,backups:r.backups||[],selfClear:r.self_clear!==false,deductMode:r.deduct_mode||'type',mailTpl:r.mail_tpl||null,pdbPrefix:r.pdb_prefix||''})));
+  fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null,away:!!r.away,awayNote:r.away_note||''})));
+  fill(customers,cu.map(r=>({id:r.id,name:r.name,short:r.short,color:r.color,owner:r.owner,backups:r.backups||[],customs:r.customs_staff||[],selfClear:r.self_clear!==false,deductMode:r.deduct_mode||'type',mailTpl:r.mail_tpl||null,pdbPrefix:r.pdb_prefix||''})));
   fill(studies,st.map(r=>({created:r.created_at||null,setupDone:r.setup_done_at||null,no:r.no,cust:r.customer_id,mode:r.deduct_mode||null,issueMode:r.issue_mode||'blanket',prefixes:r.mgmt_prefixes||[],mailTo:r.mail_to||'',mailCc:r.mail_cc||'',aliases:r.aliases||[],siteMode:!!r.site_mode})));
   fill(itemKits,ik.map(r=>({study:r.study,type:r.type_model,kit:r.kit,sort:r.sort||0,aliases:r.aliases||[]})));
   fill(invKits,vk.map(r=>({inv:r.invoice_id,kit:r.kit,qty:r.qty})));
@@ -777,7 +777,7 @@ const DBCHG={
   stdFrom:el=>el.value?qu(sb.from('kpi_standards').update({from_date:el.value}).eq('id',+el.dataset.s),'적용 시작일'):null
 };
 const friendlyErr=m=>/invoices_invno_model_uq/.test(m)?'이 운송장에 같은 품목 줄이 이미 있어 저장하지 못했습니다 (upgrade-56.sql을 실행하면 이미 차감된 품목은 그대로 두고 저장됩니다)':m;
-function dbRun(p){Promise.resolve().then(p).then(()=>loadAll()).then(render).catch(err=>{toast(friendlyErr(err.message||String(err)));loadAll().then(render).catch(()=>{})})}
+function dbRun(p){Promise.resolve().then(p).then(()=>loadAll()).then(render).then(dtRefresh).catch(err=>{toast(friendlyErr(err.message||String(err)));loadAll().then(render).then(dtRefresh).catch(()=>{})})}
 // 로그인 · 회사 메일 가입 · 비밀번호 재설정 (웹 주소로 배포해 쓸 때)
 const SIGNUP_DOMAINS=(CFG.signupDomains||['hjcustoms.co.kr']).map(x=>String(x).toLowerCase());
 function renderLogin(msg,mode,ok){mode=mode||'login';document.querySelector('.side').hidden=true;
@@ -851,10 +851,14 @@ function kitsFor(study,model){const k=mkey(model);return itemKits.filter(x=>x.st
 function kitsOfInv(id){return invKits.filter(x=>x.inv===id)}
 function custUsesKits(cid){return (cust(cid)||{}).deductMode==='type_kit'||studies.some(s=>s.cust===cid&&s.mode==='type_kit')}
 const certCust=c=>studyCust(c.study);
-const visCust=()=>{const u=me();if(u.role==='client')return customers.filter(c=>c.id===u.customer);if(!u.viewCusts)return customers;return customers.filter(c=>u.viewCusts.includes(c.id)||isMineC(c,u.id))};
+const visCust=()=>{const u=me();if(u.role==='client')return customers.filter(c=>c.id===u.customer);if(!u.viewCusts)return customers;return customers.filter(c=>u.viewCusts.includes(c.id)||isMineC(c,u.id)||(c.customs||[]).includes(u.id))};
 // 담당 = 주담당(owner) 또는 부담당(backups). 부담당도 그 고객사 건을 똑같이 처리할 수 있음 (업무 백업)
 const isMineC=(c,uid)=>!!c&&(c.owner===(uid||S.as)||(c.backups||[]).includes(uid||S.as));
 const myCust=()=>customers.filter(c=>isMineC(c));
+// 회신 보낼 사람: 요건 주담당(부재가 아니면) → 부재 아닌 첫 부담당 (서버 reply_sender와 같은 규칙)
+const replySender=cid=>{const c=cust(cid);if(!c)return null;const ok=id=>{const u=users.find(x=>x.id===id);return u&&u.active!==false&&!u.away};if(c.owner&&ok(c.owner))return c.owner;return (c.backups||[]).find(ok)||null};
+const canReply=cid=>{if(!DB)return true;const u=me();const c=cust(cid);return replySender(cid)===u.id||(u.role==='admin'&&!(c&&c.owner))};
+const uName=id=>(users.find(x=>x.id===id)||{}).name||'';
 const canEdit=cid=>{const u=me();return u.role==='admin'||(u.role==='staff'&&isMineC(cust(cid),u.id))};
 const isClient=()=>me().role==='client';
 const can=m=>m==='unipass'?(perms[me().role].has('certs')&&['admin','staff'].includes(me().role)):perms[me().role].has(m);
@@ -922,6 +926,7 @@ function act(a,d){
   case 'othForm':othForm(d);return;
   case 'undo':undoStep(d);return;
   case 'ucEdit':ucEdit(d.u);return;
+  case 'uAway':uAway(d.u,d.on==='1');return;
   case 'ucSave':ucSave(d.u);return;
   case 'ucDel':S.uc[d.k].delete(d.c);ucRender();return;
   case 'authOp':authOp(d);return;
@@ -1062,7 +1067,7 @@ function change(k,el){if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x
   render()}
 
 /* ---------- 모달 ---------- */
-function openModal(h,cls){const mb=document.getElementById('modalBox');mb.className='box'+(cls?' '+cls:'');mb.innerHTML=h;document.getElementById('modal').hidden=false;const f=document.querySelector('#modalBox input,#modalBox button');if(f)f.focus()}
+function openModal(h,cls){const mb=document.getElementById('modalBox');mb.className='box'+(cls?' '+cls:'');mb.dataset.dt='';mb.innerHTML=h;document.getElementById('modal').hidden=false;const f=document.querySelector('#modalBox input,#modalBox button');if(f)f.focus()}
 function closeModal(){document.getElementById('modal').hidden=true;tabMark(null)}
 /* ---------- 화면 탭: 처리하던 화면(메뉴·검색·고른 연구·열어 둔 운송장)을 탭으로 남겨 오가기 ---------- */
 const TAB_KEYS=['cust','logQ','cmSel','ctSel','ctF','ctAllG','ctQ','ctOld','todoQ','todoTab','todoShow','todoSt','todoDK','todoD1','todoD2','ctTab','todoScope','todoQF','todoCat','upsMode','upQ','upF','upExp','kpiMonth','itQ','ib','open'];
@@ -1327,7 +1332,7 @@ function replyAtts(i){const ss=[i,...sibs(i).filter(x=>x!==i)];const out=[];cons
   for(const x of ss)for(const u of usedParts(x)){const e=exempts.find(z=>z.id===u.id);if(e&&e.pdfPath)add('req',`수입요건면제확인서_${exBase(e.id)}.pdf`,e.pdfPath)}
   for(const a of othAtts(i))add(a.kind,a.name,a.path);
   for(const x of ss)for(const f of (x.replyFiles||[]))if(f.kind==='req')add('req',f.name,f.path);return out}
-function openReply(i){if(catOf(i)==='forward'){S.fwMode=null;return openFwdReply(i)}S.rpTarget=null;const t=replyTarget(i),f=targetFields(i,t);const mt=mailTpl(i.cust);if(mt.subj)f.subj=mailFill(i,mt.subj);
+function openReply(i){if(!canReply(i.cust)){const sd=replySender(i.cust);return toast(`이 고객사 회신은 요건 주담당${sd?` ${uName(sd)}님`:''}만 보낼 수 있습니다${sd&&sd!==(cust(i.cust)||{}).owner?' (주담당 부재 중 · 부담당이 대신)':''}`)}if(catOf(i)==='forward'){S.fwMode=null;return openFwdReply(i)}S.rpTarget=null;const t=replyTarget(i),f=targetFields(i,t);const mt=mailTpl(i.cust);if(mt.subj)f.subj=mailFill(i,mt.subj);
   const fx=[i,...sibs(i)].find(x=>x.fixReason&&!x.sent);if(fx&&!/^\s*\[정정\]/.test(f.subj))f.subj='[정정] '+f.subj;const fxLine=fx?`앞서 보내드린 요건 메일에 오류가 있어 정정하여 다시 보내드립니다. (정정 사유: ${fx.fixReason})\n이전 메일은 폐기해 주시고 이 메일 기준으로 진행 부탁드립니다.\n\n`:'';
   const op=othState(i);const opW=Object.entries(op).filter(([k,g])=>g.st!=='발급').map(([k,g])=>`${OTH[k].full} ${g.st} (${g.items.map(x=>x.desc).join(', ')})`);
   openModal(`<h3>요건 전달 메일</h3>${opW.length?`<p class="note" style="border-color:var(--warn);color:var(--warn)">아직 발급 전인 요건이 있습니다: ${esc(opW.join(' · '))}. 발급 등록 뒤 보내면 확인서와 필증(스티커) PDF가 함께 붙습니다.</p>`:''}
@@ -1459,7 +1464,7 @@ function renderNav(){
   if(adm.length){items.push('<div class="grp">관리</div>');adm.forEach(k=>items.push(btn(k,TITLES[k])))}
   document.getElementById('nav').innerHTML=items.join('');
   const bs=document.getElementById('brandSub');if(bs)bs.textContent=CFG.companyName?CFG.companyName:(DB?'':'시제품 · 예시 데이터');
-  if(DB){document.querySelector('.viewas').innerHTML=`<label>로그인</label><div><b>${esc(u.name)}</b> <span class="muted">· ${ROLES[u.role]}</span></div><button class="btn sm" data-act="logout">로그아웃</button>`;return}
+  if(DB){document.querySelector('.viewas').innerHTML=`<label>로그인</label><div><b>${esc(u.name)}</b> <span class="muted">· ${ROLES[u.role]}</span></div><button class="btn sm" data-act="logout">로그아웃</button>${u.role==='admin'||u.role==='staff'?` <button class="lnk sm" data-act="uAway" data-u="${u.id}" data-on="${u.away?0:1}" title="휴가 등으로 자리를 비우면 켜세요. 그동안 내가 요건 주담당인 고객사 회신은 부담당이 보냅니다">${u.away?'부재 중 · 끝내기':'부재로 표시'}</button>`:''}`;return}
   document.getElementById('asSel').innerHTML=users.filter(x=>x.active).map(x=>`<option value="${x.id}" ${x.id===S.as?'selected':''}>${esc(x.name)} · ${ROLES[x.role]}${x.customer?' ('+esc(cust(x.customer).short)+')':''}</option>`).join('')}
 function header(title,extra){return `<div class="top"><div><h1>${title}</h1><div class="meta"><span>기준 시각 <span class="mono">${iso(NOW).replace('T',' ')}</span></span>${DB?'':'<span class="sample">예시 데이터 · 시뮬레이션</span>'}<span>${esc(me().name)} · ${ROLES[me().role]}</span>${DB?`<button class="reload" data-act="reload" title="최신 데이터로 새로 고침 (검색칸에서 Enter를 눌러도 됨)"${S.reloading?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>${S.reloading?'불러오는 중…':'새로 고침'}${S.loadedAt?` <span class="muted">${S.loadedAt}</span>`:''}</button>`:''}</div></div><div class="bar">${extra||''}</div></div>`}
 function custChips(){const vc=visCust();if(vc.length<2)return '';const cur=vc.find(c=>c.id===S.cust);return `<div class="bar cust-sel"><label class="cust-dd"><span class="muted sm">고객사</span>${cur?`<span class="cb c${cur.color}" aria-hidden="true"></span>`:''}<select data-chg="custSel" aria-label="고객사 선택"><option value="">전체 고객사</option>${vc.map(c=>`<option value="${esc(c.id)}" ${S.cust===c.id?'selected':''}>${esc(c.short)}${c.name&&c.name!==c.short?` · ${esc(c.name)}`:''}</option>`).join('')}</select></label></div>`}
@@ -1656,6 +1661,20 @@ function vFlow(){
   ${list.length?`<div class="tw"><table><thead><tr><th>고객사</th><th>인보이스</th><th>진행</th><th class="num">전체 리드타임</th><th>고객사 기준</th><th>운송사</th><th>B/L</th><th>연구번호</th><th>모델명</th><th class="num">수량</th><th>사용 면제확인서</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">표시할 건이 없습니다.</div>'}</div>`}
 
 // 같은 확인서 번호의 Type별 행을 하나로 묶음: 「서울 26-3745 (type 2i)」「… (type 3i)」 → 「서울 26-3745」
+// 연구 머리: 수입요건면제확인서 신청 · 등록 (PDF 올리기 · 지금 가져오기 · 발급 실적 엑셀)
+function exActBar(sel){if(!DB||sel.empty||!canEdit(sel.cid))return '';const site=exSiteOf(sel.cid);
+  return `<div class="bar ex-act" style="margin:2px 0 8px;gap:6px;flex-wrap:wrap;align-items:center"><span class="sm"><b>수입요건면제확인서 신청 · 등록</b> ${tip('면제확인서를 시스템에 넣는 방법 세 가지입니다. ① PDF 올리기: 받은 면제확인서 PDF를 올리면 내용을 읽어 등록(시스템에 있으면 PDF만 붙임) ② 지금 가져오기: 수집기 PC가 mtrade·importEDI에서 승인된 면제확인서를 바로 가져옴(평소엔 1시간마다 자동) ③ 발급 실적 엑셀: mtrade·importEDI 신청서 목록 엑셀로 빠진 건을 찾아 등록')}</span>
+    <button class="btn sm drop-t" data-act="exUpStudy" data-s="${esc(sel.no)}" data-drop="bulk" title="수입요건면제확인서 PDF를 고르거나 끌어다 놓으세요">면제확인서 PDF 올리기</button>
+    ${site?`<button class="btn sm" data-act="syncNowCust" data-c="${esc(sel.cid)}" title="수집기 PC가 1~3분 안에 ${esc(site.name)}에서 승인된 면제확인서를 가져옵니다">${esc(site.name)}에서 지금 가져오기</button>`:''}
+    <button class="btn sm" data-act="mtImport" title="mtrade · importEDI 「신청서 목록」 엑셀">발급 실적 엑셀 올리기</button><span class="muted sm" id="syncSt"></span></div>`}
+// 고객사 단위 「지금 가져오기」: 수집기 PC에 동기화 요청 → 끝나면 새로 고침
+async function syncNowCust(cid){const ins=await sb.from('sync_requests').insert({customer_id:cid||null,requested_by:me().name}).select().single();
+  if(ins.error)return toast('요청하지 못했습니다: '+(/sync_requests/.test(ins.error.message)?'upgrade-26.sql을 실행해 주세요':ins.error.message));
+  toast('수집기 PC에 요청했습니다. 1~3분 안에 가져옵니다 (수집기 PC가 켜져 있어야 합니다)');const id=ins.data.id,t0=Date.now();
+  const tick=async()=>{let x=null;try{x=(await sb.from('sync_requests').select('*').eq('id',id).single()).data}catch(e){}const el=document.getElementById('syncSt');if(el)el.textContent=typeof srSyncText==='function'?srSyncText(x):'';
+    if(x&&x.finished_at){await loadAll();render();toast('가져오기를 마쳤습니다'+(x.result?` · ${typeof x.result==='string'?x.result:JSON.stringify(x.result).slice(0,80)}`:''));return}
+    if(Date.now()-t0<6*6e4)setTimeout(tick,8000);else toast('아직 끝나지 않았습니다. 수집기 PC가 켜져 있는지 확인해 주세요')};setTimeout(tick,6000)}
+function exUpStudy(st){S.xbStudy=st;const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='application/pdf,.pdf';inp.onchange=()=>exPdfBulkFiles([...inp.files]);inp.click()}
 // 확인서 화면 연구 머리: 기관별 확인서 켜기/끄기 · 기관 관리 · 기관으로 거르기
 function siteBar(sel){if(!DB||sel.empty)return '';const st=sel.no;const sm=siteMode(st);const ed=canEdit(sel.cid);if(!sm&&!ed)return '';
   if(!sitesDb)return ed?`<p class="note sm" style="margin:4px 0">기관별 확인서 관리는 upgrade-55.sql을 실행하면 쓸 수 있습니다.</p>`:'';
@@ -1770,12 +1789,15 @@ function vCerts(){setTimeout(setupAutoDone,0);
       </tbody></table></div></article>`};
   const detail=sel&&sel.empty?emptyStudyDetail(sel):sel?(setupPending(sel.no)?setupGuide(sel.no,sel.cid):'')+`<div class="cx-dh"><button class="btn sm cx-back" data-act="ctSel" data-s="">← 목록</button><div><h2 class="mono">${esc(sel.no)} ${setupBadges(sel.no,true)}${setupPending(sel.no)&&canEdit(sel.cid)?` <button class="lnk sm" data-act="suDone" data-s="${esc(sel.no)}" title="남은 절차가 이 연구에는 필요 없으면 완료로 표시해 배지를 없앱니다">완료로 표시</button>`:''}</h2><div class="muted sm">${CB(sel.cid,true)} · 시험용의료기기확인서 ${certGroups(sel.cs).length} · 유효 수입요건면제확인서 ${new Set(sel.valid.map(e=>exBase(e.id))).size}${sel.soonC?` · 가장 빠른 종료 ${sel.soonC.end}`:''}</div></div>
 </div>
-    ${siteBar(sel)}
+    ${exActBar(sel)}${siteBar(sel)}
     ${(()=>{const gs=certGroups(sel.cs).filter(g=>!siteMode(sel.no)||!S.ctSite||S.ctSite[sel.no]==null||(S.ctSite[sel.no]===''?!g.cs[0].site:g.cs[0].site===S.ctSite[sel.no])).sort((a,b)=>siteMode(sel.no)?String(a.cs[0].site||'~').localeCompare(String(b.cs[0].site||'~'),undefined,{numeric:true})||a.base.localeCompare(b.base):0);const gHit=g=>N(g.base).includes(Q)||N(certLabel(g.base)).includes(Q)||g.cs.some(c=>N(c.model).includes(Q)||N(c.item).includes(Q)||(exOf.get(c.no)||[]).some(e=>N(e.id).includes(Q)||N(e.docNo).includes(Q)));
       const hitGs=Q&&!N(sel.no).includes(Q)?gs.filter(gHit):gs;const show=S.ctAllG?gs:(hitGs.length?hitGs:gs);
       return (show.length<gs.length?`<p class="note cx-qn">「${esc(S.ctQ)}」와 맞는 확인서 ${show.length}개만 보입니다 · <button class="lnk" data-act="ctAllG">이 연구의 확인서 ${gs.length}개 모두 보기</button></p>`:(S.ctAllG&&hitGs.length<gs.length?`<p class="note cx-qn"><button class="lnk" data-act="ctAllG">「${esc(S.ctQ)}」와 맞는 확인서만 보기</button></p>`:''))+show.map(g=>tracker(g,sel.cid)).join('')})()}${othStudyLink(sel.no)}`:'<div class="empty">조건에 맞는 연구가 없습니다.</div>';
   const tile=(k,l,n,cls)=>`<button class="cx-tile ${cls}${F===k?' on':''}" data-act="ctF" data-v="${F===k?'all':k}"><b>${n}</b><span>${l}</span></button>`;
-  return header('확인서',`${pdbBtn()}${DB&&syncPending.some(p=>!p.ignored_at)?`<button class="btn warn-b" data-act="pendOpen" title="mtrade·importEDI에서 승인됐지만 확인서를 못 찾아 기다리는 수입요건면제확인서 · 눌러서 연결하거나 확인서 없이 등록">⚠ 동기화 보류 <b>${syncPending.filter(p=>!p.ignored_at).length}</b></button> `:''}${DB&&!isClient()?'<button class="btn" data-act="studyNew" title="새 연구를 등록합니다 (고객사·연구번호·면제 발급 방식·메일 받는 사람)">+ 새 연구</button> '+(S.ctTab==='other'?'<button class="btn pri drop-t" data-act="exPdfBulk" data-drop="bulk" title="전기용품·적합성평가 면제확인서와 필증(스티커) PDF를 여러 개 한 번에 올립니다. 수입요건면제확인서와 연결하지 않고 따로 등록합니다">전기·전파 PDF 일괄 등록':'<button class="btn pri drop-t" data-act="exPdfBulk" data-drop="bulk" title="시험용의료기기확인서·수입요건면제확인서 PDF를 여러 개 한 번에 올립니다. 눌러서 고르거나, 파일을 이 단추(또는 확인서 화면 아무 곳)로 끌어다 놓으세요">PDF 일괄 등록')+'</button> ':''}<details class="more-m"><summary class="btn" title="그 밖의 기능">더 보기 ▾</summary><div class="more-l">
+  const pendN=DB?syncPending.filter(p=>!p.ignored_at).length:0;
+  return header('확인서',`${DB&&!isClient()?'<button class="btn" data-act="studyNew" title="새 연구를 등록합니다: 고객사 · 연구번호 · 면제 발급 방식 · 메일 정보 · 요건 담당, 확인서 PDF까지 한 번에">+ 신규 연구</button> ':''}${pdbBtn()}${DB&&!isClient()?(S.ctTab==='other'?'<button class="btn pri drop-t" data-act="exPdfBulk" data-drop="bulk" title="전기용품·적합성평가 면제확인서와 필증(스티커) PDF를 여러 개 한 번에 올립니다. 수입요건면제확인서와 연결하지 않고 따로 등록합니다">전기·전파 PDF 일괄 등록':'<button class="btn pri drop-t" data-act="exPdfBulk" data-drop="bulk" title="시험용의료기기확인서 · 수입요건면제확인서 PDF를 여러 개 한 번에 올립니다. 시스템에 없으면 새로 등록하고, 있으면 PDF를 붙입니다. 파일을 이 단추(또는 확인서 화면 아무 곳)로 끌어다 놓아도 됩니다">PDF 일괄 등록 (확인서)')+'</button> ':''}<details class="more-m"><summary class="btn" title="그 밖의 기능">더 보기${pendN?` <span class="pill p-c" style="margin-left:4px">${pendN}</span>`:''} ▾</summary><div class="more-l">
+    ${DB&&!isClient()?'<button data-act="mtImport"><b>발급 실적 엑셀 올리기</b><span>mtrade · importEDI 「신청서 목록」에서 내려받은 엑셀로, 시스템에 없는 수입요건면제확인서를 찾아 등록</span></button>':''}
+    ${pendN?`<button data-act="pendOpen"><b>⚠ 확인서를 못 찾은 면제확인서 (동기화 보류) ${pendN}건</b><span>mtrade · importEDI에서 승인됐는데 맞는 시험용의료기기확인서가 시스템에 없어 기다리는 건 · 눌러서 확인서에 연결하거나 확인서 없이 등록</span></button>`:''}
     ${can('unipass')?'<button data-act="go" data-v="unipass"><b>유니패스 일괄 대조</b><span>수입요건면제확인서 전체를 유니패스 잔량과 비교</span></button>':''}
     ${DB&&!isClient()?'<button data-act="certReread"><b>확인서 PDF로 승인수량 다시 맞추기</b><span>이미 올린 시험용의료기기확인서 PDF를 모두 다시 읽어 승인수량·사용기간이 다른 것을 한 번에 업데이트</span></button>':''}
     ${!isClient()?'<button data-act="setupOpen"><b>처음 등록 도우미</b><span>고객사별로 연구·확인서·면제확인서·잔량이 다 맞춰졌는지 단계별로 확인</span></button>':''}
@@ -1813,7 +1835,7 @@ function shipData(no){const mode=studyMode(no);const T=new Map();
   list.forEach(r=>Object.entries(r.by).forEach(([k,b])=>{const t=T.get(k);t.ship+=b.qty;Object.entries(b.kits).forEach(([kn,v])=>{t.kitQty[kn]=(t.kitQty[kn]||0)+v;if(!t.kits.some(k=>k.toLowerCase()===kn.toLowerCase()))t.kits.push(kn)})}));
   return {mode,types:[...T.values()],rows:list}}
 const KITACT={cmSel:d=>{S.cmSel=d.c;render()},routeQuick:d=>routeQuick(d.id),routeQuickSave:d=>routeQuickSave(d.id),setupOpen:()=>setupOpen(),setupSync:()=>setupSync(),pendIgT:()=>{S.pendIg=!S.pendIg;openPending()},pendIgnore:async d=>{const ms=[...document.querySelectorAll('.pend-ck:checked')].map(x=>x.dataset.m);if(!ms.length){toast('뺄 건을 체크해 주세요');return}const on=d.on==='1';
-    try{const n=await q(sb.rpc('ignore_pending',{p_mgmt:ms,p_on:on}));toast(on?`${n}건을 보류에서 뺐습니다`:`${n}건을 다시 보류로 돌렸습니다`);await loadAll();render();openPending()}catch(e){toast('실패: '+(/ignore_pending|function/i.test(e.message)?'upgrade-32.sql을 먼저 실행해 주세요':e.message))}},studyNew:d=>studyForm(null,d&&d.c),studyEdit:d=>studyForm(d.s),studySave:d=>studySave(d.s||''),certEdit:d=>certEditOpen(d.no),certSite:d=>certSiteOpen(d.no),certSiteRead:d=>certSiteRead(d.no),certSiteSave:d=>certSiteSave(d.no),studySites:d=>studySitesOpen(d.s),siteMode:d=>studySiteMode(d.s,d.on==='1'),siteRow:()=>siteRowAdd(),siteSave:d=>studySitesSave(d.s),siteReadAll:d=>studySitesRead(d.s),invSite:d=>invSitePick(+d.id),invSiteSave:d=>invSiteSave(+d.id),certSplit:d=>certSplit(d.no),certEditSave:d=>certEditSave(d.no),certUpdGo:()=>certUpdGo(),certUpdSkip:()=>{(S.certUpd||[]).shift();closeModal();if((S.certUpd||[]).length)setTimeout(certUpdOpen,300);else if((S.caQueue||[]).length)setTimeout(caNext,300)},smOpen:d=>{S.smQ='';smModal(d.c)},smClose:()=>{closeModal();render()},smPaste:()=>openModal(`<h3>연구별 참조 붙여넣기</h3><p class="note">엑셀에서 「연구번호 | 참조 메일 | (선택) 받는 사람」 열을 복사해 붙여 넣으세요. 참조 메일은 한 칸에 쉼표로 여러 명 넣을 수 있습니다. 같은 연구가 여러 줄이면 참조를 합칩니다.</p>
+    try{const n=await q(sb.rpc('ignore_pending',{p_mgmt:ms,p_on:on}));toast(on?`${n}건을 보류에서 뺐습니다`:`${n}건을 다시 보류로 돌렸습니다`);await loadAll();render();openPending()}catch(e){toast('실패: '+(/ignore_pending|function/i.test(e.message)?'upgrade-32.sql을 먼저 실행해 주세요':e.message))}},studyNew:d=>studyForm(null,d&&d.c),studyEdit:d=>studyForm(d.s),studySave:d=>studySave(d.s||''),certEdit:d=>certEditOpen(d.no),exUpStudy:d=>exUpStudy(d.s),syncNowCust:d=>syncNowCust(d.c),certSite:d=>certSiteOpen(d.no),certSiteRead:d=>certSiteRead(d.no),certSiteSave:d=>certSiteSave(d.no),studySites:d=>studySitesOpen(d.s),siteMode:d=>studySiteMode(d.s,d.on==='1'),siteRow:()=>siteRowAdd(),siteSave:d=>studySitesSave(d.s),siteReadAll:d=>studySitesRead(d.s),invSite:d=>invSitePick(+d.id),invSiteSave:d=>invSiteSave(+d.id),certSplit:d=>certSplit(d.no),certEditSave:d=>certEditSave(d.no),certUpdGo:()=>certUpdGo(),certUpdSkip:()=>{(S.certUpd||[]).shift();closeModal();if((S.certUpd||[]).length)setTimeout(certUpdOpen,300);else if((S.caQueue||[]).length)setTimeout(caNext,300)},smOpen:d=>{S.smQ='';smModal(d.c)},smClose:()=>{closeModal();render()},smPaste:()=>openModal(`<h3>연구별 참조 붙여넣기</h3><p class="note">엑셀에서 「연구번호 | 참조 메일 | (선택) 받는 사람」 열을 복사해 붙여 넣으세요. 참조 메일은 한 칸에 쉼표로 여러 명 넣을 수 있습니다. 같은 연구가 여러 줄이면 참조를 합칩니다.</p>
   <textarea id="smTxt" rows="10" style="width:100%" placeholder="BO45853	a@roche.com, b@roche.com
 WP45722	c@roche.com"></textarea><p class="note" id="smErr" style="margin:0;color:var(--crit)" hidden></p>
   <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="smPasteSave">저장</button></div>`),
@@ -2269,19 +2291,45 @@ async function pdfText(file,max=3){const lib=await pdfjs();const doc=await lib.g
       out+=it.str;if(it.hasEOL)out+='\n';if(it.str.trim())prev=it}
     t+=out.replace(/[ \t]+/g,' ')+'\n'}return t}
 // PDF 글자·파일 이름에서 요건승인번호(16자리)나 관리번호(RKCTD…-n)를 찾아 면제확인서를 고름
+// 수입요건면제확인서(요건면제수입신청서 접수필증) PDF 읽기: 관리번호 · 면제번호 · 발급일 · 유효기간 · 품목(모델·수량·확인서번호)
+function exDocParse(t,fname){const one=String(t||'').replace(/\s+/g,' ');
+  let mg=(one.match(/작\s*성\s*관\s*리\s*번\s*호\s*[:：]?\s*((?:[A-Z0-9()\-]\s?){6,50})/i)||[])[1]||'';mg=mg.replace(/\s+/g,'').replace(/[^A-Z0-9()\-]+$/i,'');
+  mg=mg.replace(/(요건면제.*)$/,'');const mgmt=mg.replace(/-01$/,'');
+  const dn=((one.match(/면\s*제\s*번\s*호\s*([\d\s-]{15,30}\d)/)||[])[1]||'').replace(/\D/g,'');
+  const issued=(one.match(/발\s*급\s*일\s*자\s*(20\d{2}-\d{2}-\d{2})/)||[])[1]||'';
+  const expiry=(one.match(/유\s*효\s*기\s*간\s*(20\d{2}-\d{2}-\d{2})/)||[])[1]||'';
+  const purpose=(one.match(/접수필증\s*(임\s*상\s*시\s*험\s*용|연\s*구\s*용|임\s*상\s*용)/)||[])[1]?.replace(/\s/g,'')||'';
+  const items=[];const re=/(?:^|\s)(\d{4})\s+(\d{4}-\d{2}-\d{4})\s+/g;const hs=[...one.matchAll(re)];
+  hs.forEach((h,k)=>{const blk=one.slice(h.index+h[0].length,k+1<hs.length?hs[k+1].index:one.length);
+    const code=(blk.match(/\d{10}-[0-9A-Z]{3}-\d{4}-[A-Z]\d{5}\.\d{2}-[0-9A-Z]+/)||[])[0]||'';
+    const mm=blk.match(/([A-Z]\d{5}\.\d{2})\(\d\)\s+(.+?)\s+(\d[\d,]*)\(([A-Z]{1,5})\)/);if(!mm)return;
+    const name=code?blk.slice(blk.indexOf(code)+code.length,blk.indexOf(mm[0])).trim():'';
+    const cm=blk.match(/제\s*(서울|경인|대전|대구|부산|광주)\s*(\d{2}-\d{2,6})\s*호(?:\s*\/\s*(\d{8}))?/);
+    items.push({model:mm[2].trim(),qty:+mm[3].replace(/,/g,''),unit:mm[4],cls:mm[1],code,name,cert:cm?`${cm[1]} ${cm[2]}`:'',certDate:cm&&cm[3]?`${cm[3].slice(0,4)}-${cm[3].slice(4,6)}-${cm[3].slice(6)}`:''})});
+  return {mgmt,doc:dn,issued,expiry,purpose,items,ok:!!(mgmt&&items.length)}}
+// 일괄 등록: 면제확인서 품목의 시험용의료기기확인서 찾기 (확인서 번호 + 모델)
+function xbCertOf(it){if(!it.cert)return [];const k=certKey(it.cert);const cs=certs.filter(c=>!c.exemptOnly&&certKey(c.no)===k);const m=cs.filter(c=>mkey(c.model)===mkey(it.model));return m.length?m:(cs.length===1?cs:[])}
+// 연구번호 추정: 같은 확인서 번호의 다른 모델 → 같은 관리번호 앞자리 면제확인서의 연구
+function xbStudyGuess(doc,it){const k=certKey(it.cert);const c=certs.find(c=>!c.exemptOnly&&k&&certKey(c.no)===k);if(c)return c.study;
+  const pre=String(doc.mgmt).replace(/-\d+$/,'').toUpperCase();const e=exempts.find(e=>exBase(e.id).toUpperCase().startsWith(pre));const ce=e&&certs.find(c=>c.no===e.cert);return ce?ce.study:(S.xbStudy||'')}
+function xbNewHtml(r,k){const d=r.doc;return `<div><span class="pill p-a">새로 등록</span> <b class="mono">${esc(d.mgmt)}</b>${d.purpose?` <span class="muted">· ${esc(d.purpose)}</span>`:''}</div>
+  <div class="muted sm">면제번호 <span class="mono">${esc(d.doc||'—')}</span> · 발급 ${esc(d.issued||'—')} · 유효 ${esc(d.expiry||'1년')}</div>
+  <table class="sm" style="margin-top:4px"><tbody>${d.items.map((it,j)=>{const cs=xbCertOf(it);return `<tr><td class="wrapc">${esc(it.model)}</td><td class="num mono">${it.qty}</td>
+    <td>${cs.length?`<span style="color:var(--ok,#15803d)">✓ ${esc(certLabel(certBase(cs[0].no)))}</span> <span class="muted">${esc(cs[0].study)}</span>`
+      :`<span style="color:var(--warn)">확인서 ${esc(it.cert?certLabel(it.cert):'번호 없음')} 시스템에 없음</span> → 연구번호 <input class="xb-st mono" data-k="${k}" data-j="${j}" list="dlXbSt" value="${esc(xbStudyGuess(d,it))}" placeholder="예: WO41994" style="width:120px">${it.cert?' 로 확인서 함께 만들기':' 「확인서 없음」 칸으로'}`}</td></tr>`}).join('')}</tbody></table>`}
 function exMatch(text,fname){const toks=new Set([...String(text+' '+fname).matchAll(/\d[\d\- ]{13,24}\d/g)].map(m=>m[0].replace(/\D/g,'')).filter(x=>x.length>=15&&x.length<=17));const dig={includes:d=>toks.has(d)};const hay=(text+' '+fname).toUpperCase().replace(/\s+/g,'');
   let hit=exempts.filter(e=>e.docNo&&e.docNo.replace(/\D/g,'').length>=15&&dig.includes(e.docNo.replace(/\D/g,'')));
   if(!hit.length){const bases=[...new Set(exempts.map(e=>exBase(e.id)).filter(b=>b.length>=6))].filter(b=>{const k=b.toUpperCase().replace(/\s+/g,'');const i=hay.indexOf(k);return i>=0&&!/\d/.test(hay[i+k.length]||'')});
     bases.sort((a,b)=>b.length-a.length);if(bases.length)hit=exempts.filter(e=>exBase(e.id)===bases[0])}
   return [...new Set(hit)].filter(e=>canEdit(certCust(certs.find(c=>c.no===e.cert)||{})))}
-function exPdfBulk(){const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='application/pdf,.pdf';
+function exPdfBulk(){S.xbStudy=null;const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='application/pdf,.pdf';
   inp.onchange=()=>exPdfBulkFiles([...inp.files]);inp.click()}
 async function exPdfBulkFiles(files){if(!files.length)return;toast(`PDF ${files.length}개를 읽는 중…`);const rows=[];
     const certQ=[],certAttach=[],docs=[],certUpd=[];
     for(const f of files){let t='';try{t=await pdfText(f,8)}catch(e){}
       // 시험용의료기기확인서 세트(접수증·확인서·공문)는 따로 모았다가 확인서 번호별로 「접수증 → 확인서 → 공문」 순서로 합침
       const k=certDocKind(t);if(k){docs.push({f,t,k,no:certDocNo(t,f.name),rc:rcptNoOf(t)});continue}
-      rows.push({f,hit:exMatch(t,f.name),scan:!t.trim()})}
+      rows.push({f,hit:exMatch(t,f.name),scan:!t.trim(),doc:exDocParse(t,f.name)})}
     const sets=await certSets(docs);const mg=sets.sets.filter(x=>x.names.length>1);
     if(mg.length)toast(`시험용의료기기확인서 ${mg.length}건: ${mg.map(x=>`${certLabel(x.no)} (${x.names.length}개 파일)`).join(', ')}을 접수증 → 확인서 → 공문 순서로 합쳤습니다`);
     for(const g of sets.sets){const f=g.f,t=g.t;
@@ -2296,7 +2344,7 @@ async function exPdfBulkFiles(files){if(!files.length)return;toast(`PDF ${files.
           const diffs=(info.models||[]).map(m=>{const c=same.find(c=>mk(c.model)===mk(m.model));return c&&+m.qty>=0&&+m.qty!==+c.qty?{c,qty:+m.qty}:null}).filter(Boolean);
           const endDiff=info.end&&same.some(c=>c.end!==info.end)?info.end:'';
           if(diffs.length||endDiff)certUpd.push({no:info.no,label:certLabel(same[0].no.replace(/\s*\([^)]*\)\s*$/,'')),diffs,end:endDiff,start:info.start||'',oldEnd:same[0].end,ext:!!info.ext})}
-        else certQ.push({f,t,info})}}
+        else{if(!info.study&&S.xbStudy){info.study=S.xbStudy;const sx=studies.find(x=>x.no===S.xbStudy);if(sx&&!info.cust)info.cust=sx.cust}certQ.push({f,t,info})}}}
     if(sets.left.length)toast(`접수증 ${sets.left.length}개는 어느 확인서 것인지 찾지 못해 건너뛰었습니다: ${sets.left.map(d=>d.f.name).join(', ')}`);
     S.caQueue=certQ;
     // 이미 등록된 시험용의료기기확인서는 PDF만 연결
@@ -2305,10 +2353,11 @@ async function exPdfBulkFiles(files){if(!files.length)return;toast(`PDF ${files.
     if(certUpd.length){S.certUpd=certUpd;if(!rows.length)return certUpdOpen()}
     if(!rows.length){if(certQ.length)return caNext();if(!certAttach.length)toast('읽을 PDF가 없습니다');return}
     S.exBulk=rows;openModal(`<h3>수입요건면제확인서 PDF 일괄 등록</h3>${certQ.length?`<p class="note" style="color:var(--accent)">시험용의료기기확인서 PDF ${certQ.length}개는 이 창을 마친 뒤 한 장씩 확인하며 등록합니다.</p>`:''}
-    <p class="note">PDF 안의 요건승인번호(16자리)나 관리번호로 면제확인서를 찾았습니다. 맞는 것만 체크된 채로 「등록」을 누르세요. 못 찾은 파일은 관리번호를 넣으면 다시 찾습니다.</p>
-    <div class="tw"><table><thead><tr><th></th><th>파일</th><th>연결할 면제확인서</th></tr></thead><tbody>${rows.map((r,k)=>`<tr><td><input type="checkbox" class="xb-on" data-k="${k}" ${r.hit.length?'checked':''} ${r.hit.length?'':'disabled'}></td><td class="wrapc sm">${esc(r.f.name)}${r.scan?'<div class="muted sm">글자가 없는 스캔 PDF</div>':''}</td>
-      <td class="sm" id="xbHit${k}">${r.hit.length?r.hit.map(e=>`<span class="mono">${esc(e.id)}</span>${e.docNo?` <span class="muted">(${esc(e.docNo)})</span>`:''}`).join('<br>'):`<input class="xb-id" data-k="${k}" placeholder="관리번호 (예: RKCTD220116-13)" style="width:100%"><div class="muted sm">시스템에 아직 없는 면제확인서일 수 있습니다</div>`}</td></tr>`).join('')}</tbody></table></div>
-    ${rows.every(r=>!r.hit.length)?`<p class="note" style="margin:0;color:var(--warn)">올린 PDF와 맞는 수입요건면제확인서가 시스템에 하나도 없습니다. 이 PDF는 이미 <b>등록된 면제확인서에 파일을 붙이는</b> 기능이라, 먼저 면제확인서가 등록돼 있어야 합니다. mtrade·importEDI 동기화(할 일의 「지금 가져오기」 또는 1시간마다)로 들어오게 하거나, 확인서 화면의 「직접 등록」으로 등록한 뒤 다시 올려 주세요.</p>`:''}
+    <p class="note">PDF 안의 요건승인번호(16자리)나 관리번호로 면제확인서를 찾았습니다. <b>시스템에 없는 면제확인서는 PDF 내용(관리번호 · 면제번호 · 발급일 · 유효기간 · 품목 · 확인서 번호)으로 새로 등록</b>합니다. 맞는 것만 체크된 채로 「등록」을 누르세요.</p>
+    <div class="tw"><table><thead><tr><th></th><th>파일</th><th>연결할 면제확인서</th></tr></thead><tbody>${rows.map((r,k)=>`<tr><td><input type="checkbox" class="xb-on" data-k="${k}" ${r.hit.length||(r.doc&&r.doc.ok)?'checked':''} ${r.hit.length||(r.doc&&r.doc.ok)?'':'disabled'}></td><td class="wrapc sm">${esc(r.f.name)}${r.scan?'<div class="muted sm">글자가 없는 스캔 PDF</div>':''}</td>
+      <td class="sm" id="xbHit${k}">${r.hit.length?r.hit.map(e=>`<span class="mono">${esc(e.id)}</span>${e.docNo?` <span class="muted">(${esc(e.docNo)})</span>`:''}`).join('<br>'):r.doc&&r.doc.ok?xbNewHtml(r,k):`<input class="xb-id" data-k="${k}" placeholder="관리번호 (예: RKCTD220116-13)" style="width:100%"><div class="muted sm">${r.scan?'글자가 없는 PDF라 내용을 읽지 못했습니다. mtrade·importEDI에서 원본 PDF를 내려받아 올려 주세요':'PDF에서 품목을 읽지 못했습니다 (화면 저장본이면 원본 PDF로 올려 주세요)'}</div>`}</td></tr>`).join('')}</tbody></table></div>
+    <datalist id="dlXbSt">${studies.map(x=>`<option value="${esc(x.no)}">${esc((cust(x.cust)||{}).short||x.cust||'')}</option>`).join('')}</datalist>
+${rows.some(r=>!r.hit.length&&r.doc&&r.doc.ok&&r.doc.items.some(it=>!xbCertOf(it).length))?`<p class="note" style="margin:0;color:var(--warn)">시스템에 없는 <b>시험용의료기기확인서</b>(예: 예전 연도 발급분)는 고른 연구번호로 함께 만듭니다. 승인수량은 알 수 없어 이 면제확인서 수량으로 넣으니, 확인서 PDF가 있으면 나중에 올려 바로잡으세요.</p>`:''}
     <p class="note" id="xbErr" style="margin:0;color:var(--crit)" hidden></p>
     <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="exPdfBulkSave">등록</button></div>`,'wide')}
 /* ---------- 시험용의료기기확인서 세트: 접수증(선택) · 확인서 · 공문 ---------- */
@@ -2407,18 +2456,23 @@ async function setupSync(){const cid=S.setupCust;const ins=await sb.from('sync_r
 // 새 연구 등록 · 연구 정보 수정
 function studyForm(no,pc){const st=no?studies.find(x=>x.no===no):null;const cs=visCust().filter(c=>canEdit(c.id));if(!cs.length){toast('연구를 등록할 수 있는 고객사가 없습니다');return}
   const sel=st?st.cust:(pc&&cs.some(c=>c.id===pc)?pc:S.cust&&cs.some(c=>c.id===S.cust)?S.cust:cs[0].id);
-  openModal(`<h3>${st?`연구 수정 · <span class="mono">${esc(st.no)}</span>`:'새 연구 등록'}</h3>
-  <p class="note" style="margin:0">${st?'연구 정보를 고칩니다.':'시험용의료기기확인서 발급 시스템과 연결되기 전까지는 여기서 새 연구를 등록합니다. 확인서는 등록 후 「PDF 일괄 등록」으로 올리면 이 연구에 붙습니다.'}</p>
+  openModal(`<h3>${st?`연구 수정 · <span class="mono">${esc(st.no)}</span>`:'신규 연구 등록'}</h3>
+  <p class="note" style="margin:0">${st?'연구 정보를 고칩니다.':'연구 정보를 넣고, 받은 시험용의료기기확인서 · 수입요건면제확인서 PDF가 있으면 아래에서 함께 올리세요. 등록하면 PDF를 읽어 이 연구에 붙입니다.'}</p>
   <div class="form" style="grid-template-columns:1fr 1fr">
     <label>고객사<select id="sfCust" ${st?'disabled':''}>${cs.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label>연구번호 <span class="muted sm">(프로토콜 번호)</span><input id="sfNo" value="${esc(st?st.no:'')}" ${st?'disabled':''} placeholder="예: BP46554" style="text-transform:uppercase"></label>
-    <label>인보이스의 다른 표기 ${tip('인보이스에 연구번호가 다르게 적혀 오는 경우(예: BP46554_106, WO42633-KR) 쉼표로 넣으면 같은 연구로 읽습니다.')}<input id="sfAlias" value="${esc(st?(st.aliases||[]).join(', '):'')}" placeholder="쉼표로 여러 개"></label>
-    <label>면제 발급 방식<select id="sfIssue">${Object.entries(ISSUE_NAME).map(([k,v])=>`<option value="${k}" ${(st?st.issueMode:'blanket')===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
-    <label>면제확인서 관리번호 앞자리 ${tip('mtrade·importEDI 관리번호가 이 글자로 시작하면 이 연구의 면제확인서로 봅니다 (예: RKCTD26, 79635322MMY3002). 비워도 됩니다.')}<input id="sfPre" value="${esc(st?(st.prefixes||[]).join(', '):'')}" placeholder="쉼표로 여러 개"></label>
-    <label>요건 메일 받는 사람 <span class="muted sm">(비우면 그룹 메일)</span><input id="sfTo" value="${esc(st?st.mailTo:'')}"></label>
-    <label style="grid-column:1/-1">요건 메일 참조 <span class="muted sm">(연구 담당자, 쉼표로 여러 명)</span><input id="sfCc" value="${esc(st?st.mailCc:'')}"></label>
+    <label style="grid-column:1/-1">면제 발급 방식 ${tip('기간 발급: 수입요건면제확인서를 미리 받아 두고 여러 운송장에서 나눠 차감 · 건별 발급: 운송장마다 면제확인서를 새로 받음 · 혼합: 남은 면제확인서가 있으면 차감, 모자라면 건별로')}<select id="sfIssue">${Object.entries(ISSUE_NAME).map(([k,v])=>`<option value="${k}" ${(st?st.issueMode:'blanket')===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+    <div style="grid-column:1/-1" class="sm"><b>메일 정보</b> <span class="muted">· 요건 전달 메일</span></div>
+    <label>받는 사람 <span class="muted sm">(비우면 고객사 그룹 메일)</span><input id="sfTo" value="${esc(st?st.mailTo:'')}"></label>
+    <label>참조 <span class="muted sm">(연구 담당자, 쉼표로 여러 명)</span><input id="sfCc" value="${esc(st?st.mailCc:'')}"></label>
     <label style="grid-column:1/-1">요건 담당 ${tip('IQVIA·PAREXEL·ICON처럼 다른 부서(CRO)가 요건을 챙기는 연구면 그 담당을 고르세요. 이 연구 인보이스는 자동으로 그 담당 건(통관만, 차감 없음)으로 분류됩니다.')}<select id="sfRoute"><option value="">우리 (의료기기 요건 · 확인서 차감)</option>${routes.filter(r=>r.cust===sel&&r.active).map(r=>`<option value="${r.id}" ${st&&r.protocols.some(x=>x.toUpperCase()===st.no.toUpperCase())?'selected':''}>${esc(r.name)} 담당 · 우리는 통관만</option>`).join('')}</select>
-      ${st?'':'<span class="muted sm">담당 목록은 고른 고객사 기준입니다. 고객사를 바꿨으면 저장 후 「연구 수정」에서 고르세요.</span>'}</label></div>
+      ${st?'':'<span class="muted sm">담당 목록은 고른 고객사 기준입니다. 고객사를 바꿨으면 저장 후 「연구 수정」에서 고르세요.</span>'}</label>
+    ${st?'':`<div style="grid-column:1/-1" class="sm"><b>요건 업로드</b> <span class="muted">· 선택 · 여러 개 가능</span></div>
+    <label>시험용의료기기확인서 PDF<input id="sfCertPdf" type="file" accept=".pdf,application/pdf" multiple></label>
+    <label>수입요건면제확인서 PDF<input id="sfExPdf" type="file" accept=".pdf,application/pdf" multiple></label>`}
+    <details style="grid-column:1/-1"><summary class="sm">추가 설정 (선택) · 인보이스의 다른 표기 · 면제확인서 관리번호 앞자리</summary><div class="form" style="grid-template-columns:1fr 1fr;margin-top:6px">
+    <label>인보이스의 다른 표기 ${tip('인보이스에 연구번호가 다르게 적혀 오는 경우(예: BP46554_106, WO42633-KR) 쉼표로 넣으면 같은 연구로 읽습니다.')}<input id="sfAlias" value="${esc(st?(st.aliases||[]).join(', '):'')}" placeholder="쉼표로 여러 개"></label>
+    <label>면제확인서 관리번호 앞자리 ${tip('mtrade·importEDI 관리번호가 이 글자로 시작하면 이 연구의 면제확인서로 봅니다 (예: RKCTD26, 79635322MMY3002). 비워도 됩니다.')}<input id="sfPre" value="${esc(st?(st.prefixes||[]).join(', '):'')}" placeholder="쉼표로 여러 개"></label></div></details></div>
   <p class="note" id="sfErr" style="margin:0;color:var(--crit)" hidden></p>
   <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="studySave" data-s="${esc(st?st.no:'')}">${st?'저장':'등록'}</button></div>`);setTimeout(()=>{const el=document.getElementById(st?'sfAlias':'sfNo');if(el)el.focus()},50)}
 async function studySave(old){const g=id=>document.getElementById(id);const list=v=>v.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
@@ -2429,7 +2483,10 @@ async function studySave(old){const g=id=>document.getElementById(id);const list
   const rsel=g('sfRoute')?g('sfRoute').value:'';const routeUpd=()=>{const ups=[];for(const r of routes.filter(r=>r.cust===p.customer_id)){const has=r.protocols.some(x=>x.toUpperCase()===p.no);const want=String(r.id)===rsel;
       if(has!==want){r.protocols=want?[...r.protocols,p.no]:r.protocols.filter(x=>x.toUpperCase()!==p.no);if(DB)ups.push(sb.from('forward_routes').update({protocols:r.protocols}).eq('id',r.id))}}return Promise.all(ups)};
   if(!DB){routeUpd();const st=studies.find(x=>x.no===p.no)||{no:p.no,cust:p.customer_id,mode:null};Object.assign(st,{issueMode:p.issue_mode,prefixes:p.mgmt_prefixes,aliases:p.aliases,mailTo:p.mail_to,mailCc:p.mail_cc});if(!studies.includes(st))studies.push(st);closeModal();toast(old?'연구를 수정했습니다':`${p.no} 연구를 등록했습니다`);render();return}
-  try{await q(sb.rpc('save_study',{p}));await routeUpd();logAudit(`연구 ${p.no} ${old?'수정':'등록'}`);closeModal();toast(old?'연구를 수정했습니다':`${p.no} 연구를 등록했습니다. 「PDF 일괄 등록」으로 확인서를 올리세요`);await loadAll();render()}
+  const upFiles=old?[]:[...((g('sfCertPdf')||{}).files||[]),...((g('sfExPdf')||{}).files||[])];
+  try{await q(sb.rpc('save_study',{p}));await routeUpd();logAudit(`연구 ${p.no} ${old?'수정':'등록'}`);closeModal();S.ctSel=p.no;await loadAll();render();
+    if(upFiles.length){toast(`${p.no} 연구를 등록했습니다. 올린 PDF ${upFiles.length}개를 읽습니다`);S.xbStudy=p.no;exPdfBulkFiles(upFiles)}
+    else toast(old?'연구를 수정했습니다':`${p.no} 연구를 등록했습니다. 확인서 PDF는 「PDF 일괄 등록 (확인서)」나 연구 화면의 「면제확인서 PDF 올리기」로 올리세요`)}
   catch(e){fail((/save_study|function/i.test(e.message)?'upgrade-30.sql을 먼저 실행해 주세요':e.message))}}
 // ---- 파일 끌어 놓기: data-drop 이 있는 단추나, 확인서 화면 아무 곳에 PDF를 놓으면 등록 ----
 function dropTarget(e){const el=e.target.closest&&e.target.closest('[data-drop]');if(el)return el;if(S.view==='certs'&&!document.getElementById('modal').hidden)return null;return S.view==='certs'?document.querySelector('[data-drop="bulk"]'):null}
@@ -2443,7 +2500,7 @@ document.addEventListener('drop',e=>{const t=dropTarget(e);document.body.classLi
   if(!DB){toast('로그인한 실제 화면에서만 올릴 수 있습니다');return}
   const k=t.dataset.drop;
   if(k==='bulk'&&S.view==='certs'&&S.ctTab==='other')return othBulk([...files].filter(f=>/\.pdf$/i.test(f.name)));
-  if(k==='bulk')return exPdfBulkFiles(files);
+  if(k==='bulk'){S.xbStudy=t.dataset.s||null;return exPdfBulkFiles(files)}
   if(k==='exPdf'){const ex=exempts.find(x=>x.id===t.dataset.id);if(!ex)return;const fam=exFamily(ex);return dbRun(async()=>{await exPdfSave(fam,files[0]);logAudit(`면제확인서 PDF 등록 ${exBase(ex.id)} (${files[0].name})`);toast(`${exBase(ex.id)}에 PDF를 연결했습니다`)})}
   if(k==='certPdf')return certPdfFile(t.dataset.no,files[0])});
 // 시험용의료기기확인서 직접 수정 (승인수량·사용기간)
@@ -2538,8 +2595,19 @@ async function certUpdGo(){const u=(S.certUpd||[]).shift();if(!u)return;
 async function exPdfBulkSave(){const rows=S.exBulk||[];
   document.querySelectorAll('.xb-id').forEach(inp=>{const v=inp.value.trim();if(!v)return;const r=rows[+inp.dataset.k];r.hit=exempts.filter(e=>exBase(e.id).toUpperCase()===exBase(v).toUpperCase())});
   const on=new Set([...document.querySelectorAll('.xb-on:checked')].map(x=>+x.dataset.k));document.querySelectorAll('.xb-id').forEach(x=>{if(x.value.trim())on.add(+x.dataset.k)});
-  const go=rows.filter((r,k)=>on.has(k)&&r.hit.length);if(!go.length){const er=document.getElementById('xbErr');er.textContent='연결할 면제확인서를 찾은 파일이 없습니다. 면제확인서가 시스템에 먼저 등록돼 있어야 합니다 (동기화 또는 「직접 등록」 후 다시 올리기)';er.hidden=false;return}
-  dbRun(async()=>{let n=0;for(const r of go){await exPdfSave(r.hit,r.f);n+=r.hit.length}logAudit(`면제확인서 PDF ${go.length}개 등록 (${n}건 연결)`);closeModal();S.exBulk=null;toast(`PDF ${go.length}개를 면제확인서 ${n}건에 연결했습니다. 요건 전달 메일에 자동 첨부됩니다`);if((S.certUpd||[]).length)setTimeout(certUpdOpen,400);else if((S.caQueue||[]).length)setTimeout(caNext,400)})}
+  const er=document.getElementById('xbErr');const go=rows.filter((r,k)=>on.has(k)&&r.hit.length);
+  // 시스템에 없는 면제확인서: PDF 내용으로 새로 등록 (확인서가 없으면 고른 연구로 함께 만듦)
+  const nw=rows.map((r,k)=>({r,k})).filter(x=>on.has(x.k)&&!x.r.hit.length&&x.r.doc&&x.r.doc.ok);
+  for(const x of nw){x.items=x.r.doc.items.map((it,j)=>{const inp=document.querySelector(`.xb-st[data-k="${x.k}"][data-j="${j}"]`);return {model:it.model,qty:it.qty,cert:it.cert,cert_date:it.certDate,name:it.name,code:it.code,study:inp?inp.value.trim().toUpperCase():''}});
+    const miss=x.items.filter((it,j)=>document.querySelector(`.xb-st[data-k="${x.k}"][data-j="${j}"]`)&&!it.study);if(miss.length){er.textContent=`${x.r.doc.mgmt}: 시스템에 없는 확인서의 연구번호를 넣어 주세요 (${miss.map(m=>m.model).join(', ')})`;er.hidden=false;return}
+    const bad=x.items.find(it=>it.study&&!studies.some(s=>s.no===it.study));if(bad){er.textContent=`등록되지 않은 연구번호입니다: ${bad.study} (품목 구성에 먼저 연구를 등록해 주세요)`;er.hidden=false;return}}
+  if(!go.length&&!nw.length){er.textContent='등록할 파일이 없습니다. 체크된 파일이 있는지, 관리번호를 맞게 넣었는지 확인해 주세요';er.hidden=false;return}
+  dbRun(async()=>{let n=0,made=[];for(const r of go){await exPdfSave(r.hit,r.f);n+=r.hit.length}
+    for(const x of nw){const d=x.r.doc;const path=`exempts/pdf/${safeName(d.mgmt)}_${Date.now()}.pdf`;const up=await sb.storage.from('invoices').upload(path,x.r.f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error;
+      try{made.push(...await q(sb.rpc('register_exempt_pdf',{p:{mgmt:d.mgmt,doc:d.doc,issued:d.issued,expiry:d.expiry,purpose:d.purpose,pdf_path:path,items:x.items}})))}
+      catch(e){throw new Error(`${d.mgmt}: `+(/register_exempt_pdf|function/i.test(e.message)&&!/이미|권한|연구/.test(e.message)?'upgrade-59.sql을 먼저 실행해 주세요':e.message))}}
+    logAudit(`면제확인서 PDF ${go.length+nw.length}개 등록 (연결 ${n}건 · 새로 ${made.length}건)`);closeModal();S.exBulk=null;
+    toast([go.length?`PDF ${go.length}개를 면제확인서 ${n}건에 연결`:'',made.length?`면제확인서 ${made.length}건 새로 등록 (${made.join(', ')}) — 할 일에서 「차감 미리보기」로 유니패스 잔량을 확인한 뒤 차감하세요`:''].filter(Boolean).join(' · '));if((S.certUpd||[]).length)setTimeout(certUpdOpen,400);else if((S.caQueue||[]).length)setTimeout(caNext,400)})}
 function certPdfFile(certNo,f0){const no=String(certNo).replace(/\s*\([^)]*\)\s*$/,'');dbRun(async()=>{let f=f0;
   // 사용기한 연장 공문만 올린 경우: 기존 확인서 PDF를 바꾸지 않고 그 뒤에 붙임
   try{const t0=await pdfText(f0,4);const k0=certDocKind(t0);const old=certs.find(c=>!c.exemptOnly&&c.pdfPath&&certKey(c.no)===certKey(no));
@@ -2706,7 +2774,10 @@ function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter
   <div class="bar">${i.pdfPath||!DB?`<button class="btn sm" data-act="evid" data-id="${i.id}">판독 근거</button>`:''}${DB&&i.pdfPath?`<button class="btn sm" data-act="openPdf" data-id="${i.id}">인보이스 PDF</button><button class="btn sm" data-act="ocrText" data-id="${i.id}">읽은 글자</button>`:''}${DB&&canEdit(i.cust)&&!i.sent?`<button class="btn sm" data-act="invUpload" data-id="${i.id}" title="메일에 인보이스가 빠졌거나 라벨만 저장된 경우, 인보이스 PDF·Word를 직접 올려 다시 판독">인보이스 올리기</button>`:''}<span class="grow"></span><button class="btn" data-act="close">닫기</button>${(()=>{const nd=all.filter(needsAction);if(all.length<2)return needsAction(i)?actionFor(i):'';
     if(nd.length>1&&nd.every(x=>x.status==='차감 대기'&&issueOf(x.study)!=='per_ship'))return `<button class="btn pri" data-act="deductAll" data-ids="${nd.map(x=>x.id).join(',')}">${nd.length}개 품목 모두 차감</button>`;
     if(nd.some(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship'&&['차감 대기','잔량 부족'].includes(x.status)))return `<button class="btn pri" data-act="shipReg" data-id="${(nd.find(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship')||nd[0]).id}">${nd.some(x=>x.status==='발급 신청')?'신청 정보 · 면제확인서 등록':'면제확인서 신청·등록 (모든 품목)'}</button>`;
-    if(nd.length&&nd.every(x=>READY(x)&&!x.sent))return actionFor(nd[0]);return ''})()}</div>`,'wide')}
+    if(nd.length&&nd.every(x=>READY(x)&&!x.sent))return actionFor(nd[0]);return ''})()}</div>`,'wide');document.getElementById('modalBox').dataset.dt=i.id}
+// 운송장 상세가 열린 채로 차감·되돌리기 등을 하면, 새로 불러온 내용으로 상세 창을 바로 다시 그림 (닫았다 열 필요 없음)
+function dtRefresh(){const m=document.getElementById('modal'),b=document.getElementById('modalBox');if(!m||m.hidden||!b.dataset.dt)return;
+  const x=invoices.find(v=>v.id===+b.dataset.dt);if(!x)return;const st=b.scrollTop,ms=m.scrollTop;openDetail(x);b.scrollTop=st;m.scrollTop=ms}
 
 /* ---------- 유니패스 화물통관 진행정보 (API001): 입항일·수입신고·수리 ---------- */
 const dShort=v=>v?String(v).slice(5,10):'';
@@ -2890,25 +2961,33 @@ async function authCreate(){const g=id=>(document.getElementById(id).value||'').
 function ucSummary(u){const own=customers.filter(c=>c.owner===u.id),bk=customers.filter(c=>(c.backups||[]).includes(u.id)&&c.owner!==u.id);
   const vw=u.viewCusts?customers.filter(c=>u.viewCusts.includes(c.id)&&!own.includes(c)&&!bk.includes(c)):null;
   const chip=(c,l,cls)=>`<span class="u-c ${cls}" title="${esc(c.name)}">${esc(c.short||c.name)} <span>${l}</span></span>`;
-  return `<div class="u-cs">${own.map(c=>chip(c,'주담당','own')).join('')}${u.role!=='viewer'?bk.map(c=>chip(c,'부담당','bk')).join(''):''}${vw?vw.map(c=>chip(c,'조회','vw')).join(''):`<span class="muted sm">${own.length||bk.length?'그 밖의 고객사 ':''}전체 조회</span>`}
-    ${DB&&me().role==='admin'||!DB?`<button class="btn sm" data-act="ucEdit" data-u="${u.id}">고객사 지정</button>`:''}</div>`}
+  const cs=customers.filter(c=>(c.customs||[]).includes(u.id));
+  return `<div class="u-cs">${u.away?`<span class="pill p-c" title="${esc(u.awayNote||'')}">부재${u.awayNote?' · '+esc(u.awayNote):''}</span>`:''}${own.map(c=>chip(c,'요건 주담당','own')).join('')}${u.role!=='viewer'?bk.map(c=>chip(c,'요건 부담당','bk')).join(''):''}${cs.map(c=>chip(c,'통관','vw')).join('')}${vw?vw.map(c=>chip(c,'조회','vw')).join(''):`<span class="muted sm">${own.length||bk.length?'그 밖의 고객사 ':''}전체 조회</span>`}
+    ${DB&&me().role==='admin'||!DB?`<button class="btn sm" data-act="ucEdit" data-u="${u.id}">고객사 지정</button>`:''}${(DB&&(me().role==='admin'||me().id===u.id)&&u.role!=='viewer'&&u.role!=='client')?`<button class="lnk sm" data-act="uAway" data-u="${u.id}" data-on="${u.away?0:1}">${u.away?'부재 끝내기':'부재로 표시'}</button>`:''}</div>`}
+async function uAway(uid,on){const u=users.find(x=>x.id===uid);if(!u)return;let note=null;
+  if(on){const mine=customers.filter(c=>c.owner===uid);note=prompt(`${u.name} 부재로 표시합니다.\n부재 동안 ${mine.length?mine.map(c=>(c.short||c.name)+' → '+(uName((c.backups||[]).find(b=>{const x=users.find(y=>y.id===b);return x&&!x.away}))||'부담당 없음')).join(', '):'요건 주담당 고객사가 없습니다'} 이(가) 회신합니다.\n\n메모 (예: 12/15~12/19 휴가)`,'');if(note===null)return}
+  try{await q(sb.rpc('set_away',{p_uid:uid,p_on:on,p_note:note}));await loadAll();render();toast(on?'부재로 표시했습니다. 그동안 부담당이 회신합니다':'부재를 끝냈습니다')}
+  catch(e){toast('바꾸지 못했습니다: '+(/set_away|function/i.test(e.message)?'upgrade-58.sql을 먼저 실행해 주세요':e.message))}}
 function ucEdit(uid){const u=users.find(x=>x.id===uid);if(!u)return;
   S.uc={uid,own:new Set(customers.filter(c=>c.owner===uid).map(c=>c.id)),bk:new Set(customers.filter(c=>(c.backups||[]).includes(uid)&&c.owner!==uid).map(c=>c.id)),
-    vw:new Set(u.viewCusts?u.viewCusts.filter(id=>!customers.some(c=>c.id===id&&(c.owner===uid||(c.backups||[]).includes(uid)))):[]),all:!u.viewCusts};ucRender()}
+    vw:new Set(u.viewCusts?u.viewCusts.filter(id=>!customers.some(c=>c.id===id&&(c.owner===uid||(c.backups||[]).includes(uid)))):[]),all:!u.viewCusts,cs:new Set(customers.filter(c=>(c.customs||[]).includes(uid)).map(c=>c.id))};ucRender()}
 function ucRender(){const U=S.uc;const u=users.find(x=>x.id===U.uid);const viewer=u.role==='viewer';const nm=id=>{const c=cust(id);return c?(c.short||c.name):id};
   const field=(k,l,hint)=>`<div class="uc-f"><div class="uc-l"><b>${l}</b> <span class="muted sm">${hint}</span></div><div class="uc-box">${[...U[k]].map(id=>`<span class="uc-chip"><span class="cb c${(cust(id)||{}).color}" aria-hidden="true"></span>${esc(nm(id))}<button class="lnk" data-act="ucDel" data-k="${k}" data-c="${esc(id)}" aria-label="${esc(nm(id))} 빼기">×</button></span>`).join('')}
     <input class="uc-in" data-k="${k}" list="ucList" placeholder="${U[k].size?'+ 추가':'고객사 이름을 입력해 고르세요'}" aria-label="${l} 고객사 추가"></div></div>`;
   openModal(`<h3>${esc(u.name)} · 고객사 지정 <span class="muted sm">${ROLES[u.role]}</span></h3>
   <datalist id="ucList">${customers.map(c=>`<option value="${esc(c.short||c.name)}">${esc(c.name)}${c.owner&&c.owner!==U.uid?' · 주담당 '+esc((users.find(x=>x.id===c.owner)||{}).name||''):''}</option>`).join('')}</datalist>
-  ${viewer?'':field('own','주담당','고객사마다 한 명 · 다른 사람이 주담당이면 그 사람은 부담당으로')+field('bk','부담당','처리 가능 · 휴가·업무 백업')}
+  ${viewer?'':field('own','요건 주담당','고객사마다 한 명 · 회신(요건 전달)은 주담당만 · 다른 사람이 주담당이면 그 사람은 부담당으로')+field('bk','요건 부담당','판독·차감 가능 · 주담당이 부재면 회신도 대신')}
+  ${field('cs','통관담당','진행현황·유니패스·면제확인서 PDF 확인 · 요건 담당과 함께 지정해도 됨')}
   <div class="uc-f"><div class="uc-l"><b>조회</b> <span class="muted sm">보기만</span> <label class="sm" style="margin-left:10px"><input type="checkbox" data-chg="ucAll" ${U.all?'checked':''}> 모든 고객사 조회 (앞으로 생기는 고객사 포함)</label></div>
     ${U.all?'<div class="uc-box muted sm" style="padding:8px">전체 고객사를 볼 수 있습니다. 특정 고객사만 보게 하려면 체크를 끄세요.</div>':`<div class="uc-box">${[...U.vw].map(id=>`<span class="uc-chip"><span class="cb c${(cust(id)||{}).color}" aria-hidden="true"></span>${esc(nm(id))}<button class="lnk" data-act="ucDel" data-k="vw" data-c="${esc(id)}" aria-label="빼기">×</button></span>`).join('')}<input class="uc-in" data-k="vw" list="ucList" placeholder="+ 추가" aria-label="조회 고객사 추가"></div>`}</div>
   <p class="note sm" style="margin:6px 0 0">고객사 이름 칸에 몇 글자만 치면 목록이 뜹니다. 한 고객사는 주담당·부담당·조회 중 한 곳에만 들어갑니다.</p>
   <div class="bar" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="ucSave" data-u="${U.uid}">저장</button></div>`);
   const f=document.querySelector('.uc-in[data-k="'+(S.ucFocus||'own')+'"]');if(f&&S.ucFocus)f.focus();S.ucFocus=null}
 function ucAdd(k,val){const v=String(val||'').trim().toLowerCase();if(!v)return;const c=customers.find(c=>(c.short||'').toLowerCase()===v||c.name.toLowerCase()===v)||customers.find(c=>(c.short||c.name).toLowerCase().startsWith(v));
-  if(!c)return toast('그런 고객사가 없습니다');const U=S.uc;['own','bk','vw'].forEach(x=>U[x].delete(c.id));U[k].add(c.id);S.ucFocus=k;ucRender()}
+  if(!c)return toast('그런 고객사가 없습니다');const U=S.uc;if(k==='cs'){U.cs.add(c.id)}else{['own','bk','vw'].forEach(x=>U[x].delete(c.id));U[k].add(c.id)}S.ucFocus=k;ucRender()}
 document.addEventListener('change',e=>{const el=e.target.closest('.uc-in');if(el)ucAdd(el.dataset.k,el.value)});
+// 면제확인서 일괄 등록: 연구번호를 한 칸에 넣으면 같은 파일의 빈 칸에도 채움
+document.addEventListener('change',e=>{const el=e.target.closest&&e.target.closest('.xb-st');if(!el||!el.value.trim())return;document.querySelectorAll(`.xb-st[data-k="${el.dataset.k}"]`).forEach(x=>{if(!x.value.trim())x.value=el.value.trim().toUpperCase()})});
 document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('.uc-in');if(el&&e.key==='Enter'){e.preventDefault();ucAdd(el.dataset.k,el.value)}});
 async function ucSave(uid){const u=users.find(x=>x.id===uid);const U=S.uc;const pick=c=>U.own.has(c.id)?'own':U.bk.has(c.id)?'bk':(U.all||U.vw.has(c.id))?'vw':'no';
   const all=U.all;const changes=[];const msgs=[];
@@ -2919,12 +2998,14 @@ async function ucSave(uid){const u=users.find(x=>x.id===uid);const U=S.uc;const 
     const same=owner===c.owner&&JSON.stringify([...bk].sort())===JSON.stringify([...(c.backups||[])].sort());if(!same)changes.push({c,owner,bk})}
   const view=all?null:customers.filter(c=>pick(c)!=='no').map(c=>c.id);
   if(msgs.length&&!confirm('주담당이 바뀝니다:\n'+msgs.join('\n')+'\n\n저장할까요?'))return;
-  if(!DB){changes.forEach(x=>{x.c.owner=x.owner;x.c.backups=x.bk});u.viewCusts=view;closeModal();render();return}
+  if(!DB){changes.forEach(x=>{x.c.owner=x.owner;x.c.backups=x.bk});customers.forEach(c=>{const h=(c.customs||[]).includes(uid);if(h!==U.cs.has(c.id))c.customs=U.cs.has(c.id)?[...(c.customs||[]),uid]:(c.customs||[]).filter(x=>x!==uid)});u.viewCusts=view;closeModal();render();return}
+  const csCh=customers.filter(c=>((c.customs||[]).includes(uid))!==U.cs.has(c.id)).map(c=>({c,ids:U.cs.has(c.id)?[...(c.customs||[]),uid]:(c.customs||[]).filter(x=>x!==uid)}));
   try{for(const x of changes)await q(sb.rpc('set_customer_staff',{p_cust:x.c.id,p_owner:x.owner,p_backups:x.bk}));
+    for(const x of csCh)await q(sb.rpc('set_customer_customs',{p_cust:x.c.id,p_ids:x.ids}));
     const pv=await sb.from('profiles').update({view_custs:view}).eq('id',uid);if(pv.error&&!/view_custs/.test(pv.error.message))throw pv.error;
     logAudit(`${u.name} 고객사 지정: ${customers.map(c=>`${c.short||c.name} ${({own:'주담당',bk:'부담당',vw:'조회',no:'안 봄'})[pick(c)]}`).join(' · ')}${all?' (그 밖 전체 조회)':''}`);
     await loadAll();closeModal();toast(pv.error?'담당은 저장했습니다. 「볼 수 있는 고객사」는 upgrade-52.sql 실행 뒤 저장됩니다':'고객사 지정을 저장했습니다');render()}
-  catch(e){toast('저장 실패: '+(/set_customer_staff|function/i.test(e.message)?'upgrade-39.sql을 먼저 실행해 주세요':e.message))}}
+  catch(e){toast('저장 실패: '+(/set_customer_customs/i.test(e.message)?'upgrade-58.sql을 먼저 실행해 주세요':/set_customer_staff|function/i.test(e.message)?'upgrade-39.sql을 먼저 실행해 주세요':e.message))}}
 async function uCust(uid,cid){const c=cust(cid);if(!c)return;const st=c.owner===uid?'own':(c.backups||[]).includes(uid)?'bk':'';const u=users.find(x=>x.id===uid);
   let owner=c.owner,bk=(c.backups||[]).filter(x=>x!==uid);
   if(st===''){bk=[...bk,uid]}else if(st==='bk'){if(c.owner&&c.owner!==uid&&!confirm(`${c.name} 주담당을 ${(users.find(x=>x.id===c.owner)||{}).name||'지금 담당자'}에서 ${u.name}(으)로 바꿀까요? 지금 주담당은 부담당으로 남습니다.`))return;if(c.owner&&c.owner!==uid)bk=[...bk,c.owner];owner=uid}
