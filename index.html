@@ -3126,6 +3126,9 @@ function vCustomers(){const owners=users.filter(u=>u.role==='admin'||u.role==='s
     <div class="cm-line"><div class="cm-lab">부담당<small>업무 백업 · 담당자와 똑같이 처리</small></div>
       <div class="cm-chips">${(sel.backups||[]).map(id=>`<span class="cm-chip">${esc((users.find(x=>x.id===id)||{}).name||'?')}</span>`).join('')||'<span class="muted sm">없음</span>'}</div>
       ${me().role==='admin'?'<div class="cm-add"><button class="btn sm" data-act="go" data-v="users">사용자 관리에서 정하기</button></div>':''}</div>
+    <div class="cm-line"><div class="cm-lab">통관담당<small>수입신고 · 수리 안내 메일을 보내는 사람</small></div>
+      <div class="cm-chips">${(sel.customs||[]).map(id=>`<span class="cm-chip">${esc((users.find(x=>x.id===id)||{}).name||'?')}</span>`).join('')||'<span class="muted sm">없음 · 수리 안내를 보내려면 지정해 주세요</span>'}</div>
+      ${me().role==='admin'?'<div class="cm-add"><button class="btn sm" data-act="go" data-v="users">사용자 관리에서 정하기</button></div>':''}</div>
     <div class="cm-line"><div class="cm-lab">연구<small>${st.length}개</small></div>
       <div class="cm-chips">${st.slice(0,10).map(x=>`<span class="cm-chip mono">${esc(x.no)}</span>`).join('')}${st.length>10?`<span class="muted sm">외 ${st.length-10}개</span>`:''}${st.length?'':'<span class="muted sm">등록된 연구가 없습니다</span>'}</div>
       <div class="cm-add"><button class="btn sm" data-act="stList" data-c="${cid}">전체 목록 보기</button></div></div>`,ed?`<button class="btn sm" data-act="studyNew" data-c="${cid}">+ 새 연구</button>`:'')}
