@@ -176,6 +176,8 @@ main{min-width:0;display:flex;flex-direction:column;gap:18px;padding-block:26px 
 .tw>table>thead th{background:var(--surface-2);box-shadow:inset 0 -1px 0 var(--line)}
 .tw>table>thead th:first-child{z-index:4}
 .modal .tw:not([style*="max-height"]){max-height:none}
+/* 창(모달) 안의 표는 줄어들지 않게: 창이 세로로 늘어놓는 구조라 스크롤 표가 한 줄 높이로 눌리던 문제 */
+.modal .box>*{flex-shrink:0}
 @media print{.tw{max-height:none!important;overflow:visible!important}.tw>table>thead{position:static}}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
@@ -2295,20 +2297,33 @@ async function pdfText(file,max=3){const lib=await pdfjs();const doc=await lib.g
 // PDF 글자·파일 이름에서 요건승인번호(16자리)나 관리번호(RKCTD…-n)를 찾아 면제확인서를 고름
 // 수입요건면제확인서(요건면제수입신청서 접수필증) PDF 읽기: 관리번호 · 면제번호 · 발급일 · 유효기간 · 품목(모델·수량·확인서번호)
 function exDocParse(t,fname){const one=String(t||'').replace(/\s+/g,' ');
-  let mg=(one.match(/작\s*성\s*관\s*리\s*번\s*호\s*[:：]?\s*((?:[A-Z0-9()\-]\s?){6,50})/i)||[])[1]||'';mg=mg.replace(/\s+/g,'').replace(/[^A-Z0-9()\-]+$/i,'');
-  mg=mg.replace(/(요건면제.*)$/,'');const mgmt=mg.replace(/-01$/,'');
+  // 관리번호: ROCHE(mtrade) 「작성관리번호」 · JANSSEN(importEDI) 「신청관리번호」
+  let mg=(one.match(/(?:작\s*성|신\s*청)\s*관\s*리\s*번\s*호\s*[:：]?\s*((?:[A-Z0-9()_\-]\s?){6,50})/i)||[])[1]||'';mg=mg.replace(/\s+/g,'').replace(/[^A-Z0-9()_\-]+$/i,'');
+  mg=mg.replace(/(요건면제.*)$/,'').replace(/Page\d.*$/i,'');let mgmt=mg.replace(/-01$/,'');
+  // importEDI PDF는 머리글의 관리번호가 잘려 나오기도 함(61186372COR3002_26-3) → 파일 이름이 더 길면 파일 이름으로 (끝의 -20260901 같은 날짜는 뺌)
+  {const stem=String(fname||'').replace(/\.pdf$/i,'').replace(/^.*[\\/]/,'').replace(/[-_ ]?20\d{6}$/,'').toUpperCase();if(mgmt&&stem.startsWith(mgmt.toUpperCase())&&/^\d/.test(stem.slice(mgmt.length))){const m2=stem.match(/^[A-Z0-9()_\-]*?\d+(?=[^0-9]|$)/);mgmt=(stem.slice(0,mgmt.length)+stem.slice(mgmt.length).match(/^\d+/)[0])}}
   const dn=((one.match(/면\s*제\s*번\s*호\s*([\d\s-]{15,30}\d)/)||[])[1]||'').replace(/\D/g,'');
   const issued=(one.match(/발\s*급\s*일\s*자\s*(20\d{2}-\d{2}-\d{2})/)||[])[1]||'';
   const expiry=(one.match(/유\s*효\s*기\s*간\s*(20\d{2}-\d{2}-\d{2})/)||[])[1]||'';
   const purpose=(one.match(/접수필증\s*(임\s*상\s*시\s*험\s*용|연\s*구\s*용|임\s*상\s*용)/)||[])[1]?.replace(/\s/g,'')||'';
   const items=[];const re=/(?:^|\s)(\d{4})\s+(\d{4}-\d{2}-\d{4})\s+/g;const hs=[...one.matchAll(re)];
   hs.forEach((h,k)=>{const blk=one.slice(h.index+h[0].length,k+1<hs.length?hs[k+1].index:one.length);
-    const code=(blk.match(/\d{10}-[0-9A-Z]{3}-\d{4}-[A-Z]\d{5}\.\d{2}-[0-9A-Z]+/)||[])[0]||'';
-    const mm=blk.match(/([A-Z]\d{5}\.\d{2})\(\d\)\s+(.+?)\s+(\d[\d,]*)\(([A-Z]{1,5})\)/);if(!mm)return;
-    const name=code?blk.slice(blk.indexOf(code)+code.length,blk.indexOf(mm[0])).trim():'';
+    // 품목코드: 2208101640-1AJ-0000-A53030.02-HN17 (mtrade) / 12081114401AJ0000A53030.02Q178 (importEDI, 하이픈 없음)
+    const cr=blk.match(/(\d{10})-?([0-9A-Z]{3})-?(\d{4})-?([A-Z]\d{5}\.\d{2})-?([0-9A-Z]{2,6})(?![0-9A-Z.])/);const rawCode=cr?cr[0]:'';const code=cr?`${cr[1]}-${cr[2]}-${cr[3]}-${cr[4]}-${cr[5]}`:'';
+    // 분류번호(등급) 모델 수량(단위): 「A53030.02(2) 모델 20(KT)」 또는 「A53030.02 (2) 모델 100 KT」
+    const mm=blk.match(/([A-Z]\d{5}\.\d{2})\s*\(\d\)\s+(.+?)\s+(\d[\d,]*)\s*\(?([A-Z]{1,5})\)?(?=\s|$)/);if(!mm)return;
+    const name=rawCode?blk.slice(blk.indexOf(rawCode)+rawCode.length,blk.indexOf(mm[0])).trim():'';
     const cm=blk.match(/제\s*(서울|경인|대전|대구|부산|광주)\s*(\d{2}-\d{2,6})\s*호(?:\s*\/\s*(\d{8}))?/);
     items.push({model:mm[2].trim(),qty:+mm[3].replace(/,/g,''),unit:mm[4],cls:mm[1],code,name,cert:cm?`${cm[1]} ${cm[2]}`:'',certDate:cm&&cm[3]?`${cm[3].slice(0,4)}-${cm[3].slice(4,6)}-${cm[3].slice(6)}`:''})});
   return {mgmt,doc:dn,issued,expiry,purpose,items,ok:!!(mgmt&&items.length)}}
+// 일괄 등록: 이미 있는 면제확인서가 PDF와 다른 확인서에 붙어 있으면 옮기기 제안 (예: 동기화 때 새 확인서가 없어 예전 확인서에 붙은 경우)
+function xbRelinkOf(r,e){const d=r.doc;if(!d||!d.items||!d.items.length)return null;const cur=certs.find(c=>c.no===e.cert);
+  const it=d.items.find(x=>cur&&mkey(x.model)===mkey(cur.model))||(d.items.length===1?d.items[0]:null);if(!it||!it.cert)return null;
+  if(cur&&certKey(cur.no)===certKey(it.cert))return null;const to=xbCertOf(it).find(c=>!cur||c.study===cur.study||cust(certCust(c))===cust(certCust(cur)));
+  return to&&to.no!==e.cert?{id:e.id,from:e.cert,to:to.no,cert:it.cert}:null}
+function xbRelinkHtml(r,e,k){const x=xbRelinkOf(r,e);if(!x)return '';
+  return `<div class="sm" style="margin-top:3px;color:var(--warn)"><label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" class="xb-rl" data-k="${k}" data-id="${esc(x.id)}" data-to="${esc(x.to)}" checked>
+    <span>지금 <b>${esc(certLabel(certBase(x.from||'')))}</b>에 붙어 있는데, PDF에는 <b>${esc(certLabel(x.cert))}</b>로 적혀 있습니다 → <b>${esc(certLabel(certBase(x.to)))}</b>로 옮기기 <span class="muted">(차감 기록은 그대로)</span></span></label></div>`}
 // 일괄 등록: 면제확인서 품목의 시험용의료기기확인서 찾기 (확인서 번호 + 모델)
 function xbCertOf(it){if(!it.cert)return [];const k=certKey(it.cert);const cs=certs.filter(c=>!c.exemptOnly&&certKey(c.no)===k);const m=cs.filter(c=>mkey(c.model)===mkey(it.model));return m.length?m:(cs.length===1?cs:[])}
 // 연구번호 추정: 같은 확인서 번호의 다른 모델 → 같은 관리번호 앞자리 면제확인서의 연구
@@ -2357,7 +2372,7 @@ async function exPdfBulkFiles(files){if(!files.length)return;toast(`PDF ${files.
     S.exBulk=rows;openModal(`<h3>수입요건면제확인서 PDF 일괄 등록</h3>${certQ.length?`<p class="note" style="color:var(--accent)">시험용의료기기확인서 PDF ${certQ.length}개는 이 창을 마친 뒤 한 장씩 확인하며 등록합니다.</p>`:''}
     <p class="note">PDF 안의 요건승인번호(16자리)나 관리번호로 면제확인서를 찾았습니다. <b>시스템에 없는 면제확인서는 PDF 내용(관리번호 · 면제번호 · 발급일 · 유효기간 · 품목 · 확인서 번호)으로 새로 등록</b>합니다. 맞는 것만 체크된 채로 「등록」을 누르세요.</p>
     <div class="tw"><table><thead><tr><th></th><th>파일</th><th>연결할 면제확인서</th></tr></thead><tbody>${rows.map((r,k)=>`<tr><td><input type="checkbox" class="xb-on" data-k="${k}" ${r.hit.length||(r.doc&&r.doc.ok)?'checked':''} ${r.hit.length||(r.doc&&r.doc.ok)?'':'disabled'}></td><td class="wrapc sm">${esc(r.f.name)}${r.scan?'<div class="muted sm">글자가 없는 스캔 PDF</div>':''}</td>
-      <td class="sm" id="xbHit${k}">${r.hit.length?r.hit.map(e=>`<span class="mono">${esc(e.id)}</span>${e.docNo?` <span class="muted">(${esc(e.docNo)})</span>`:''}`).join('<br>'):r.doc&&r.doc.ok?xbNewHtml(r,k):`<input class="xb-id" data-k="${k}" placeholder="관리번호 (예: RKCTD220116-13)" style="width:100%"><div class="muted sm">${r.scan?'글자가 없는 PDF라 내용을 읽지 못했습니다. mtrade·importEDI에서 원본 PDF를 내려받아 올려 주세요':'PDF에서 품목을 읽지 못했습니다 (화면 저장본이면 원본 PDF로 올려 주세요)'}</div>`}</td></tr>`).join('')}</tbody></table></div>
+      <td class="sm" id="xbHit${k}">${r.hit.length?r.hit.map(e=>`<span class="mono">${esc(e.id)}</span>${e.docNo?` <span class="muted">(${esc(e.docNo)})</span>`:''}${xbRelinkHtml(r,e,k)}`).join('<br>'):r.doc&&r.doc.ok?xbNewHtml(r,k):`<input class="xb-id" data-k="${k}" placeholder="관리번호 (예: RKCTD220116-13)" style="width:100%"><div class="muted sm">${r.scan?'글자가 없는 PDF라 내용을 읽지 못했습니다. mtrade·importEDI에서 원본 PDF를 내려받아 올려 주세요':'PDF에서 품목을 읽지 못했습니다 (화면 저장본이면 원본 PDF로 올려 주세요)'}</div>`}</td></tr>`).join('')}</tbody></table></div>
     <datalist id="dlXbSt">${studies.map(x=>`<option value="${esc(x.no)}">${esc((cust(x.cust)||{}).short||x.cust||'')}</option>`).join('')}</datalist>
 ${rows.some(r=>!r.hit.length&&r.doc&&r.doc.ok&&r.doc.items.some(it=>!xbCertOf(it).length))?`<p class="note" style="margin:0;color:var(--warn)">시스템에 없는 <b>시험용의료기기확인서</b>(예: 예전 연도 발급분)는 고른 연구번호로 함께 만듭니다. 승인수량은 알 수 없어 이 면제확인서 수량으로 넣으니, 확인서 PDF가 있으면 나중에 올려 바로잡으세요.</p>`:''}
     <p class="note" id="xbErr" style="margin:0;color:var(--crit)" hidden></p>
@@ -2604,12 +2619,14 @@ async function exPdfBulkSave(){const rows=S.exBulk||[];
     const miss=x.items.filter((it,j)=>document.querySelector(`.xb-st[data-k="${x.k}"][data-j="${j}"]`)&&!it.study);if(miss.length){er.textContent=`${x.r.doc.mgmt}: 시스템에 없는 확인서의 연구번호를 넣어 주세요 (${miss.map(m=>m.model).join(', ')})`;er.hidden=false;return}
     const bad=x.items.find(it=>it.study&&!studies.some(s=>s.no===it.study));if(bad){er.textContent=`등록되지 않은 연구번호입니다: ${bad.study} (품목 구성에 먼저 연구를 등록해 주세요)`;er.hidden=false;return}}
   if(!go.length&&!nw.length){er.textContent='등록할 파일이 없습니다. 체크된 파일이 있는지, 관리번호를 맞게 넣었는지 확인해 주세요';er.hidden=false;return}
-  dbRun(async()=>{let n=0,made=[];for(const r of go){await exPdfSave(r.hit,r.f);n+=r.hit.length}
+  const rl=[...document.querySelectorAll('.xb-rl:checked')].filter(x=>on.has(+x.dataset.k)).map(x=>({id:x.dataset.id,to:x.dataset.to}));
+  dbRun(async()=>{let n=0,made=[],moved=0;for(const r of go){await exPdfSave(r.hit,r.f);n+=r.hit.length}
+    for(const x of rl){try{await q(sb.rpc('relink_exempt',{p_id:x.id,p_cert:x.to}));moved++}catch(e){throw new Error(`${x.id} 확인서 옮기기: `+(/relink_exempt|function/i.test(e.message)?'upgrade-61.sql을 먼저 실행해 주세요':e.message))}}
     for(const x of nw){const d=x.r.doc;const path=`exempts/pdf/${safeName(d.mgmt)}_${Date.now()}.pdf`;const up=await sb.storage.from('invoices').upload(path,x.r.f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error;
       try{made.push(...await q(sb.rpc('register_exempt_pdf',{p:{mgmt:d.mgmt,doc:d.doc,issued:d.issued,expiry:d.expiry,purpose:d.purpose,pdf_path:path,items:x.items}})))}
       catch(e){throw new Error(`${d.mgmt}: `+(/register_exempt_pdf|function/i.test(e.message)&&!/이미|권한|연구/.test(e.message)?'upgrade-59.sql을 먼저 실행해 주세요':e.message))}}
     logAudit(`면제확인서 PDF ${go.length+nw.length}개 등록 (연결 ${n}건 · 새로 ${made.length}건)`);closeModal();S.exBulk=null;
-    toast([go.length?`PDF ${go.length}개를 면제확인서 ${n}건에 연결`:'',made.length?`면제확인서 ${made.length}건 새로 등록 (${made.join(', ')}) — 할 일에서 「차감 미리보기」로 유니패스 잔량을 확인한 뒤 차감하세요`:''].filter(Boolean).join(' · '));if((S.certUpd||[]).length)setTimeout(certUpdOpen,400);else if((S.caQueue||[]).length)setTimeout(caNext,400)})}
+    toast([go.length?`PDF ${go.length}개를 면제확인서 ${n}건에 연결`:'',moved?`면제확인서 ${moved}건을 PDF의 확인서로 옮김`:'',made.length?`면제확인서 ${made.length}건 새로 등록 (${made.join(', ')}) — 할 일에서 「차감 미리보기」로 유니패스 잔량을 확인한 뒤 차감하세요`:''].filter(Boolean).join(' · '));if((S.certUpd||[]).length)setTimeout(certUpdOpen,400);else if((S.caQueue||[]).length)setTimeout(caNext,400)})}
 function certPdfFile(certNo,f0){const no=String(certNo).replace(/\s*\([^)]*\)\s*$/,'');dbRun(async()=>{let f=f0;
   // 사용기한 연장 공문만 올린 경우: 기존 확인서 PDF를 바꾸지 않고 그 뒤에 붙임
   try{const t0=await pdfText(f0,4);const k0=certDocKind(t0);const old=certs.find(c=>!c.exemptOnly&&c.pdfPath&&certKey(c.no)===certKey(no));
