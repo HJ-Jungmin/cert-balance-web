@@ -838,8 +838,8 @@ const me=()=>users.find(u=>u.id===S.as);
 const cust=id=>customers.find(c=>c.id===id);
 const certOf=no=>certs.find(c=>c.no===no);
 const studyCust=no=>(studies.find(s=>s.no===no)||{}).cust;
-const CAT_NAME={device:'의료기기 요건',forward:'통관만 · 담당자 전달',drug:'임상의약품',none:'요건 비대상',radio:'전파 요건',elec:'전기 요건'};
-const CAT_ST={forward:'전달 대기',drug:'임상의약품',radio:'전파 요건',elec:'전기 요건'};
+const CAT_NAME={device:'의료기기 요건',forward:'통관만 · 담당자 전달',drug:'임상의약품',none:'요건 비대상',radio:'전파 요건',elec:'전기 요건',chem:'화학물질 요건'};
+const CAT_ST={forward:'전달 대기',drug:'임상의약품',radio:'전파 요건',elec:'전기 요건',chem:'화학물질 요건'};
 const drugName=i=>i.drug?((i.drug.products&&i.drug.products.length?i.drug.products:[i.drug.product]).filter(Boolean).join(' / ')||'임상의약품'):'';
 const catOf=i=>i.category||(i.status==='요건 비대상'?'none':'device');
 const routeOf=i=>routes.find(r=>r.id===i.routeId);
@@ -1140,13 +1140,13 @@ function openReview(i){setTimeout(()=>{rvUpErr='';rvUpCheck(false);invNoFill(i).
     <div class="bar" style="margin:6px 0 0"><button class="btn sm" data-act="rvAdd">+ 품목 추가</button><span class="muted sm">인보이스 한 장에 모델이 여러 개면(예: type 2i·3i·4i) 줄을 추가하세요. 같은 모델의 하위 키트 수량은 더해서 한 줄로 넣습니다.</span></div></div>
   ${(()=>{const ask=(i.nonreq||[]).map((x,k)=>({...x,k})).filter(x=>(x.sec==='extra'||x.sec==='table')&&!x.known&&!x.req&&!nrKind(x)&&!nrSkip(x));if(!ask.length||!canEdit(i.cust))return '';
     return `<div class="rv-ask" id="rvAsk"><b class="sm">등록 모델에 없는 품목 — 요건 대상인지 골라 주세요</b> ${tip('인보이스에 있지만 시험용의료기기확인서에 등록된 모델이 아닌 품목입니다(「Extra materials, including」 아래 품목, Word 인보이스 표의 품목 등). 고른 결과는 기억해 다음 판독부터 자동으로 분류합니다. 「Boxes, including」 아래 포장재는 자동으로 비대상입니다.')}
-    ${ask.map(x=>`<div class="rv-ask-row" data-k="${x.k}"><span class="grow">${esc(x.desc)}${x.qty?` <b class="mono">× ${x.qty}</b>`:''}</span><button class="btn sm" data-act="askNr" data-id="${i.id}" data-k="${x.k}">비대상</button><button class="btn sm" data-act="nrKindB" data-id="${i.id}" data-k="${x.k}" data-v="conf" title="UNIPASS 적합성평가 면제 대상">적합성평가</button><button class="btn sm" data-act="nrKindB" data-id="${i.id}" data-k="${x.k}" data-v="elec" title="UNIPASS 전기용품 면제 대상">전기용품</button><button class="btn sm pri" data-act="askReq" data-id="${i.id}" data-k="${x.k}" title="품목 줄로 추가합니다. 확인서에 없는 모델이면 「확인서 없음」으로 남습니다">요건 대상 → 품목 추가</button></div>`).join('')}</div>`})()}
+    ${ask.map(x=>`<div class="rv-ask-row" data-k="${x.k}"><span class="grow">${esc(x.desc)}${x.qty?` <b class="mono">× ${x.qty}</b>`:''}</span><button class="btn sm" data-act="askNr" data-id="${i.id}" data-k="${x.k}">비대상</button><button class="btn sm" data-act="nrKindB" data-id="${i.id}" data-k="${x.k}" data-v="conf" title="UNIPASS 적합성평가 면제 대상">적합성평가</button><button class="btn sm" data-act="nrKindB" data-id="${i.id}" data-k="${x.k}" data-v="elec" title="UNIPASS 전기용품 면제 대상">전기용품</button><button class="btn sm" data-act="nrKindB" data-id="${i.id}" data-k="${x.k}" data-v="chem" title="화학물질확인명세서 대상 (시약 · 에탄올 · 포르말린 같은 화학물질)">화학물질</button><button class="btn sm pri" data-act="askReq" data-id="${i.id}" data-k="${x.k}" title="품목 줄로 추가합니다. 확인서에 없는 모델이면 「확인서 없음」으로 남습니다">요건 대상 → 품목 추가</button></div>`).join('')}</div>`})()}
   ${canEdit(i.cust)?`<div class="rv-nr" id="rvNr" data-id="${i.id}">${nrBlock(i)}</div>`:''}
   <div id="rvUp" class="rv-up" data-inv="${i.id}"></div>
   <p class="note" id="rvErr" style="margin:0;color:var(--crit)" hidden></p>
   ${canEdit(i.cust)?`<div class="rv-cat"><span class="muted sm">의료기기 요건이 아니면 구분을 고르세요</span>
     <div class="rv-cat-g"><span class="sm"><b>다른 부서(CRO) 담당 · 우리는 통관만</b></span>${routes.filter(r=>r.cust===i.cust&&r.active).map(r=>`<button class="btn sm${catOf(i)==='forward'&&i.routeId===r.id?' on':''}" data-act="setCat" data-cat="forward" data-route="${r.id}" data-id="${i.id}" title="통관만 진행 · 요건은 ${esc(r.name)} 담당. 확인서 차감 없음 · ${esc(r.name)} 담당자 양식으로 회신">${esc(r.name)} 건으로 전달</button>`).join('')}<button class="btn sm" data-act="routeQuick" data-id="${i.id}" title="IQVIA·PAREXEL처럼 다른 부서(CRO)가 요건을 챙기는 건의 담당을 새로 만들고 이 건을 그 담당으로 분류">+ 다른 담당 추가</button></div>
-    <div class="rv-cat-g"><span class="sm"><b>다른 요건</b></span>${['drug','radio','elec'].map(k=>`<button class="btn sm${catOf(i)===k?' on':''}" data-act="setCat" data-cat="${k}" data-id="${i.id}" title="${CAT_NAME[k]} · 시험용의료기기확인서 차감 없음">${k==='drug'?'임상의약품':k==='radio'?'전파 (방송통신기자재)':'전기 (전기용품 안전)'}</button>`).join('')}</div></div>`:''}
+    <div class="rv-cat-g"><span class="sm"><b>다른 요건</b></span>${['drug','radio','elec','chem'].map(k=>`<button class="btn sm${catOf(i)===k?' on':''}" data-act="setCat" data-cat="${k}" data-id="${i.id}" title="${CAT_NAME[k]} · 시험용의료기기확인서 차감 없음">${k==='drug'?'임상의약품':k==='radio'?'전파 (방송통신기자재)':'전기 (전기용품 안전)'}</button>`).join('')}</div></div>`:''}
   <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button>
   ${canEdit(i.cust)?`
   <button class="btn" data-act="saveReview" data-nr="1" data-id="${i.id}" title="연구용 검체 키트, 태블릿처럼 의료기기 요건이 필요 없는 화물">요건 대상 아님</button><button class="btn" data-act="saveReview" data-id="${i.id}">확인 (차감 대기로)</button><button class="btn pri" data-act="saveReview" data-go="1" data-id="${i.id}">확인하고 바로 차감</button>`:''}</div>`)}
@@ -1246,7 +1246,7 @@ function readReview(i,nr){const v={inv:document.getElementById('rv_inv').value.t
   return {v,items,edited,ms}}
 // 판독 확인 창: 요건 비대상 품목 (차감 없음) — 등록하면 품명을 기억해 다음 판독부터 자동 분류
 function nrBlock(i){const nr=(i.nonreq||[]).map((x,k)=>({...x,k})).filter(x=>!x.req&&!nrSkip(x)&&(nrKind(x)||!((x.sec==='extra'||x.sec==='table')&&!x.known)));
-  return `<b class="sm">요건 비대상 · 적합성평가 · 전기용품 품목 <span class="muted">· 의료기기 차감 없음</span></b> ${tip('인보이스에 있지만 요건 대상이 아닌 물품(포장재·검사지·서류 등)입니다. 여기에 넣으면 품명을 기억해 다음 인보이스부터 자동으로 비대상 처리합니다. 점선은 처음 보는 품명이니 비대상이 맞으면 ✓를 누르세요.')}
+  return `<b class="sm">요건 비대상 · 적합성평가 · 전기용품 · 화학물질 품목 <span class="muted">· 의료기기 차감 없음</span></b> ${tip('인보이스에 있지만 요건 대상이 아닌 물품(포장재·검사지·서류 등)입니다. 여기에 넣으면 품명을 기억해 다음 인보이스부터 자동으로 비대상 처리합니다. 점선은 처음 보는 품명이니 비대상이 맞으면 ✓를 누르세요.')}
   <div class="nr-list" style="margin:6px 0">${nr.length?nr.map(x=>`<span class="${x.known||nrKind(x)?'':'unk'}">${esc(x.desc)}${x.qty?` × ${x.qty}`:''} ${nrKindSel(i,x)}${x.known||nrKind(x)?'':` <button class="lnk" data-act="nrOk" data-id="${i.id}" data-k="${x.k}" title="비대상이 맞음 · 기억하기">✓</button>`} <button class="lnk" data-act="nrDel" data-id="${i.id}" data-k="${x.k}" title="목록에서 빼기">×</button></span>`).join(''):'<span class="muted sm" style="border:none">없음</span>'}</div>
   <div class="bar" style="margin:0"><input id="nrName" placeholder="품명 (인보이스에 적힌 그대로, 예: test, hcg urine pregnancy)" style="flex:1;min-width:220px"><input id="nrQty" type="number" min="1" placeholder="수량" style="width:80px"><button class="btn sm" data-act="nrAdd" data-id="${i.id}">+ 비대상 품목 추가</button></div>`}
 function nrSibs(i){return i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust):[i]}
@@ -1806,7 +1806,7 @@ function vCerts(){setTimeout(setupAutoDone,0);
     ${DB&&!isClient()?'<button data-act="certReread"><b>확인서 PDF로 승인수량 다시 맞추기</b><span>이미 올린 시험용의료기기확인서 PDF를 모두 다시 읽어 승인수량·사용기간이 다른 것을 한 번에 업데이트</span></button>':''}
     ${!isClient()?'<button data-act="setupOpen"><b>처음 등록 도우미</b><span>고객사별로 연구·확인서·면제확인서·잔량이 다 맞춰졌는지 단계별로 확인</span></button>':''}
     <button data-act="report"><b>${isClient()?'엑셀 보고서':'고객사 보고서 내보내기'}</b><span>확인서·면제확인서 현황을 엑셀로</span></button></div></details>`)+
-  ctTabs()+(S.ctTab==='other'?othAllView():S.ctTab==='drug'?drugView():`<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 확인서 번호 · 모델 · 관리번호 · 발급번호로 검색" aria-label="확인서 검색">
+  ctTabs()+(S.ctTab==='other'||S.ctTab==='chem'?othAllView():S.ctTab==='drug'?drugView():`<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 확인서 번호 · 모델 · 관리번호 · 발급번호로 검색" aria-label="확인서 검색">
     <select data-chg="ctF" aria-label="보기"><option value="all" ${F==='all'?'selected':''}>전체 연구 (${all.length})</option><option value="soon" ${F==='soon'?'selected':''}>30일 이내 종료 (${tot.soon})</option><option value="low" ${F==='low'?'selected':''}>잔량 부족 (${tot.low})</option>${DB?`<option value="nopdf" ${F==='nopdf'?'selected':''}>PDF 미등록 (${tot.nopdf})</option>`:''}</select>
     <span class="muted sm">${groups.length}개 연구${Q?` · 「${esc(S.ctQ)}」`:''}</span></div>
   <div class="cx${S.ctSel===''?' list-only':''}${S.ctSel?' has-sel':''}"><aside class="cx-l"><ul class="cx-list">${items||'<li class="muted sm" style="padding:12px">없음</li>'}</ul></aside>
@@ -3459,7 +3459,7 @@ async function undoStep(d){const i=invoices.find(x=>x.id===+d.id);if(!i)return;c
    품목마다 요건 종류: 의료기기(차감 · 품목 줄) / conf 적합성평가 / elec 전기용품 / 비대상
    인보이스의 비요건 목록(nonreq_items)에 kind를 붙여 표시하고, 확인서는 other_certs에 운송장 단위로 기록 */
 const others=[];let othDb=false;const kindTerms=new Map();
-const OTH={conf:{n:'적합성평가',full:'적합성평가면제확인서',org:'국립전파연구원',c:'p-a'},elec:{n:'전기용품',full:'전기용품면제확인서',org:'한국제품안전관리원',c:'p-w'}};
+const OTH={conf:{n:'적합성평가',full:'적합성평가면제확인서',org:'국립전파연구원',c:'p-a'},elec:{n:'전기용품',full:'전기용품면제확인서',org:'한국제품안전관리원',c:'p-w'},chem:{n:'화학물질',full:'화학물질확인명세서',org:'한국화학물질관리협회',c:'p-c'}};
 function mapOth(r){return {id:r.id,kind:r.kind,cust:r.customer_id||'',carrier:r.carrier||'',bl:r.bl||'',study:r.study||'',items:r.items||[],qty:r.qty,status:r.status,applyNo:r.apply_no||'',approvalNo:r.approval_no||'',certNo:r.cert_no||'',issued:r.issued||'',
   stFrom:r.sticker_from||'',stTo:r.sticker_to||'',stN:r.sticker_n||null,pdfPath:r.pdf_path||'',stickerPath:r.sticker_path||'',note:r.note||'',appliedAt:r.applied_at,issuedAt:r.issued_at,awbs:r.awbs||[],
   up:r.up_checked_at?{qty:r.up_qty,cleared:r.up_cleared,remain:r.up_remain,note:r.up_note||'',at:r.up_checked_at,lines:(r.up_lines||{}).lines||[],valid:(r.up_lines||{}).valid||''}:null}}
@@ -3488,7 +3488,7 @@ const stRange=o=>o.stFrom?`${o.stFrom}${o.stTo&&o.stTo!==o.stFrom?' ~ '+o.stTo:'
 
 // 품목 요건 고르기 (비요건 목록의 한 줄)
 function nrKindSel(i,x){if(!canEdit(i.cust))return x.kind?`<b class="sm">${esc((OTH[nrKind(x)]||{}).n||'')}</b>`:'';const k=nrKind(x);
-  return `<select class="nr-kind" data-chg="nrKind" data-id="${i.id}" data-k="${x.k}" aria-label="요건 종류" title="이 품목의 요건" style="width:auto;font-size:12px;padding:1px 4px;height:auto"><option value="">비대상</option><option value="conf" ${k==='conf'?'selected':''}>적합성평가</option><option value="elec" ${k==='elec'?'selected':''}>전기용품</option></select>`}
+  return `<select class="nr-kind" data-chg="nrKind" data-id="${i.id}" data-k="${x.k}" aria-label="요건 종류" title="이 품목의 요건" style="width:auto;font-size:12px;padding:1px 4px;height:auto"><option value="">비대상</option><option value="conf" ${k==='conf'?'selected':''}>적합성평가</option><option value="elec" ${k==='elec'?'selected':''}>전기용품</option><option value="chem" ${k==='chem'?'selected':''}>화학물질</option></select>`}
 function nrKindSet(id,k,kind){const i=invoices.find(x=>x.id===+id);const x=i&&(i.nonreq||[])[+k];if(!x)return;const term=nrTerm(x.desc);
   for(const v of nrSibs(i))for(const y of v.nonreq||[])if(nrTerm(y.desc)===term){if(kind)y.kind=kind;else{delete y.kind;y.known=true}}
   kindTerms.set(term,kind||'none');
@@ -3501,7 +3501,7 @@ function nrKindSet(id,k,kind){const i=invoices.find(x=>x.id===+id);const x=i&&(i
 function othSection(i){const s=othState(i);const ks=Object.keys(s);const ed=canEdit(i.cust)&&DB;
   if(!ks.length)return '';const studs=[...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))];
   const cand=k=>others.filter(o=>o.kind===k&&o.cust===i.cust&&!othSameAwb(o,i)&&(!o.study||studs.some(sn=>String(o.study).includes(sn)))&&!(o.up&&o.up.remain===0));
-  return `<div id="othSec"><h4 class="dt-h">적합성평가 · 전기용품 면제 <span class="muted sm">· UNIPASS 신청 · 확인서와 필증(스티커)을 요건 메일에 함께 첨부</span></h4>
+  return `<div id="othSec"><h4 class="dt-h">적합성평가 · 전기용품 면제 · 화학물질확인명세서 <span class="muted sm">· 확인서와 필증(스티커)을 요건 메일에 함께 첨부</span></h4>
   ${ks.map(k=>{const g=s[k];return `<div class="oth-box"><div class="bar" style="margin:0"><b>${OTH[k].full}</b> <span class="pill ${g.st==='발급'?'p-g':g.st==='신청'?'p-n':OTH[k].c}">${g.st==='발급'?'발급 완료':g.st==='신청'?'발급 대기':'신청 필요'}</span><span class="muted sm">${esc(g.items.map(x=>x.desc+(x.qty?' × '+x.qty:'')).join(' · '))}</span><span class="grow"></span>
     ${ed&&g.st!=='발급'?`<button class="btn sm${g.st==='신청 필요'?'':' pri'}" data-act="othForm" data-id="${i.id}" data-kind="${k}">${g.st==='신청 필요'?'신청 기록':'발급 등록'}</button>`:''}</div>
     ${g.certs.map(o=>`<div class="oth-c sm"><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status}</span> ${o.certNo?`<b class="mono">${esc(o.certNo)}</b>`:''}${o.approvalNo?` · 승인 <span class="mono">${esc(o.approvalNo)}</span>`:''}${o.applyNo?` · 신청 <span class="mono">${esc(o.applyNo)}</span>`:''}${o.issued?` · 발급 ${esc(o.issued)}`:''}${stRange(o)?` · 스티커 <span class="mono">${esc(stRange(o))}</span>`:''}
@@ -3514,15 +3514,15 @@ function othForm(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const o=d.o
   const cid=i?i.cust:o?o.cust:(d.cust||'');const study=o?o.study:(d.study||'');S.othCtx={inv:i?i.id:null,study:d.study||null};
   const itemsUi=i?`<div class="nr-list">${(o?o.items:g.items).map(x=>`<label class="sm" style="border:none"><input type="checkbox" class="oth-it" data-desc="${esc(x.desc)}" data-qty="${esc(x.qty||'')}" ${items.some(y=>nrTerm(y.desc)===nrTerm(x.desc))?'checked':''}> ${esc(x.desc)}${x.qty?` × ${x.qty}`:''}</label>`).join('')}</div>`
     :`<textarea id="othItems" rows="3" placeholder="한 줄에 하나씩: 품명 × 수량&#10;예) Flashcard Reader × 1&#10;예) Microsoft Surface Pro 10 Tablet × 7">${esc((o?o.items:[]).map(x=>x.desc+(x.qty?' × '+x.qty:'')).join('\n'))}</textarea>`;
-  openModal(`<h3>${i?`${OTH[k].full} · ${esc(i.carrier)} <span class="mono">${esc(i.bl||'')}</span>`:o?`${OTH[k].full} 고치기`:'적합성평가 · 전기용품 면제확인서 미리 신청 등록'}</h3>
+  openModal(`<h3>${i?`${OTH[k].full} · ${esc(i.carrier)} <span class="mono">${esc(i.bl||'')}</span>`:o?`${OTH[k].full} 고치기`:`${OTH[k].full} 미리 신청 등록`}</h3>
   <p class="note">${i?'':'선적서류가 오기 전에 UNIPASS로 미리 신청한 확인서를 연구에 등록해 둡니다. 나중에 운송장이 들어오면 운송장 상세 창의 「미리 신청한 확인서 → 이 운송장에 연결」로 붙입니다. '}UNIPASS에서 신청한 뒤 「신청」으로 기록하고, 발급되면 번호와 PDF를 올려 「발급」으로 바꿉니다. <b>승인번호(16자리)를 넣고 저장하면 유니패스에서 승인 수량·통관·잔량·발급일을 바로 가져오고 「발급」으로 바뀝니다.</b></p>
   <div class="form" style="grid-template-columns:1fr 1fr">
-    ${i?'':`<label>종류<select id="othKind"><option value="conf" ${k==='conf'?'selected':''}>적합성평가면제확인서</option><option value="elec" ${k==='elec'?'selected':''}>전기용품면제확인서</option></select></label>
+    ${i?'':`<label>종류<select id="othKind"><option value="conf" ${k==='conf'?'selected':''}>적합성평가면제확인서</option><option value="elec" ${k==='elec'?'selected':''}>전기용품면제확인서</option><option value="chem" ${k==='chem'?'selected':''}>화학물질확인명세서</option></select></label>
     <label>연구번호<input id="othStudy" class="mono" value="${esc(study)}" list="othStudies" placeholder="95597528ASH2001"><datalist id="othStudies">${studies.filter(x=>!cid||x.cust===cid).map(x=>`<option value="${esc(x.no)}">`).join('')}</datalist></label>`}
     <label style="grid-column:1/-1">대상 품목${itemsUi}</label>
     <label>상태<select id="othSt"><option ${(!o||o.status==='신청')?'selected':''}>신청</option><option ${o&&o.status==='발급'?'selected':''}>발급</option></select></label>
     <label>신청번호<input id="othApply" class="mono" value="${v('applyNo')}" placeholder="${k==='conf'?'43297-26-009GBC':'4329726008PXC'}"></label>
-    <label>${k==='conf'?'면제확인번호':'접수번호'}<input id="othCert" class="mono" value="${v('certNo')}" placeholder="${k==='conf'?'E2026-11-02231':'26-29376'}"></label>
+    <label>${k==='conf'?'면제확인번호':k==='chem'?'확인명세서 번호':'접수번호'}<input id="othCert" class="mono" value="${v('certNo')}" placeholder="${k==='conf'?'E2026-11-02231':k==='chem'?'확인명세서 번호':'26-29376'}"></label>
     <label>${k==='conf'?'승인번호':'요건승인번호'}<input id="othAppr" class="mono" value="${v('approvalNo')}" placeholder="${k==='conf'?'2108002600785377':'2336052600307031'}"></label>
     <label>발급일<input id="othIss" type="date" value="${v('issued')}"></label>
     <label>수량<input id="othQty" type="number" min="1" value="${esc(o&&o.qty||items.reduce((a,x)=>a+(+x.qty||0),0)||'')}"></label>
@@ -3542,7 +3542,7 @@ async function othSave(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const
   const study=i?([...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))].join(', ')||null):g('othStudy').toUpperCase()||null;
   const cid=i?i.cust:(d.cust||((studies.find(x=>x.no===study)||{}).cust)||'');if(!cid)return err('연구번호를 넣어 주세요 (고객사를 알아야 합니다)');
   const st=g('othSt');const sf=g('othSf').toUpperCase(),s2=(g('othSt2')||g('othSf')).toUpperCase();
-  if(st==='발급'&&!g('othCert')&&!g('othAppr'))return err(`발급으로 저장하려면 ${k==='conf'?'면제확인번호':'접수번호'}나 승인번호를 넣어 주세요`);
+  if(st==='발급'&&!g('othCert')&&!g('othAppr'))return err(`발급으로 저장하려면 ${k==='conf'?'면제확인번호':k==='chem'?'확인명세서 번호':'접수번호'}나 승인번호를 넣어 주세요`);
   const n=sf?stCount(sf,s2):null;if(sf&&n==null)return err('필증 번호 범위를 확인해 주세요 (예: K264920944 ~ K264920950)');
   const row={kind:k,customer_id:cid,study,items,qty:+g('othQty')||items.reduce((a,x)=>a+(+x.qty||0),0)||null,status:st,
     apply_no:g('othApply')||null,cert_no:g('othCert')||null,approval_no:g('othAppr')||null,issued:g('othIss')||null,sticker_from:sf||null,sticker_to:sf?s2:null,sticker_n:n,
@@ -3570,18 +3570,18 @@ function othStudySection(no,cid){const list=others.filter(o=>String(o.study||'')
     <td class="mono sm">${aw.length?aw.map(x=>{const [c,b]=x.split('|');const iv=invoices.find(v=>v.carrier===c&&v.bl===b);return iv?`<button class="lnk" data-act="detail" data-id="${iv.id}">${esc(fmtAwb(b))}</button>`:esc(fmtAwb(b))}).join('<br>'):'<span class="muted">연결 전</span>'}</td>
     <td class="sm">${o.pdfPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.pdfPath)}">확인서</button> `:''}${o.stickerPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.stickerPath)}">필증</button> `:''}${ed?`<button class="lnk" data-act="othForm" data-o="${o.id}">고치기</button>${o.approvalNo?` <button class="lnk" data-act="othUp" data-o="${o.id}">유니패스</button>`:''}`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted sm" style="margin:4px 0 0">등록된 확인서가 없습니다.</p>'}</section>`}
 // 확인서 화면 탭: 의료기기 / 전기·전파 / 의약품
-function ctTabs(){const sc=c=>!c||inScope(c);const nO=others.filter(o=>sc(o.cust)).length;const nD=invoices.filter(i=>catOf(i)==='drug'&&sc(i.cust)).length;const T=S.ctTab||'device';
+function ctTabs(){const sc=c=>!c||inScope(c);const nO=others.filter(o=>sc(o.cust)&&o.kind!=='chem').length;const nC=others.filter(o=>sc(o.cust)&&o.kind==='chem').length;const nD=invoices.filter(i=>catOf(i)==='drug'&&sc(i.cust)).length;const T=S.ctTab||'device';
   const b=(k,l,n)=>`<button class="ct-tab${T===k?' on':''}" data-act="ctTab" data-k="${k}">${l}${n!=null?` <span class="muted">${n}</span>`:''}</button>`;
-  return `<div class="ct-tabs" role="tablist">${b('device','의료기기',null)}${b('other','전기 · 전파',nO)}${b('drug','의약품',nD)}<span class="muted sm" style="margin-left:8px">${T==='device'?'시험용의료기기확인서 · 수입요건면제확인서':T==='other'?'전기용품면제확인서 · 적합성평가면제확인서 (UNIPASS)':'임상의약품 · 표준통관예정보고'}</span></div>`}
+  return `<div class="ct-tabs" role="tablist">${b('device','의료기기',null)}${b('other','전기 · 전파',nO)}${b('chem','화학물질',nC)}${b('drug','의약품',nD)}<span class="muted sm" style="margin-left:8px">${T==='device'?'시험용의료기기확인서 · 수입요건면제확인서':T==='other'?'전기용품면제확인서 · 적합성평가면제확인서 (UNIPASS)':T==='chem'?'화학물질확인명세서 (시약 · 에탄올 · 포르말린 등)':'임상의약품 · 표준통관예정보고'}</span></div>`}
 function othStudyLink(no){const n=others.filter(o=>String(o.study||'').split(/,\s*/).includes(no)).length;return `<p class="muted sm" style="margin:10px 0 0">전기·전파 면제확인서 ${n?`<b>${n}건</b>`:'없음'} · <button class="lnk" data-act="ctTab" data-k="other" data-q="${esc(no)}">전기 · 전파 탭에서 보기</button></p>`}
 function othAllView(){const Q=String(S.ctQ||'').trim().toUpperCase();const ed=DB&&!isClient();
-  const list=others.filter(o=>!o.cust||inScope(o.cust)).filter(o=>!Q||[o.study,o.certNo,o.approvalNo,o.applyNo,o.bl,...(o.awbs||[]),...(o.items||[]).map(y=>y.desc)].some(v=>String(v||'').toUpperCase().includes(Q)))
+  const isC=S.ctTab==='chem';const list=others.filter(o=>!o.cust||inScope(o.cust)).filter(o=>isC?o.kind==='chem':o.kind!=='chem').filter(o=>!Q||[o.study,o.certNo,o.approvalNo,o.applyNo,o.bl,...(o.awbs||[]),...(o.items||[]).map(y=>y.desc)].some(v=>String(v||'').toUpperCase().includes(Q)))
     .sort((a,b)=>String(a.study).localeCompare(String(b.study))||b.id-a.id);
   const studies2=[...new Set(list.map(o=>o.study||'(연구 없음)'))];
-  return `<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 확인번호 · 승인번호 · 운송장 · 품명으로 검색" aria-label="검색"><span class="muted sm">${list.length}건</span><span class="grow"></span>${ed?'<button class="btn" data-act="othForm" title="선적서류 전에 UNIPASS로 미리 신청한 확인서도 등록해 둘 수 있습니다">+ 직접 등록</button>':''}</div>
+  return `<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 확인번호 · 승인번호 · 운송장 · 품명으로 검색" aria-label="검색"><span class="muted sm">${list.length}건</span><span class="grow"></span>${ed?`<button class="btn" data-act="othForm" ${isC?'data-kind="chem"':''} title="선적서류 전에 미리 신청한 확인서도 등록해 둘 수 있습니다">+ 직접 등록</button>`:''}</div>
   ${!othDb&&DB?'<p class="note">upgrade-48·49.sql을 먼저 실행해 주세요.</p>':''}
-  ${list.length?studies2.map(st=>{const ls=list.filter(o=>(o.study||'(연구 없음)')===st);const cid=ls[0].cust;return `<section class="cx-oth"><div class="bar" style="margin:0"><h3 style="margin:0" class="mono">${esc(st)}</h3>${CB(cid,true)}<span class="grow"></span>${ed&&st!=='(연구 없음)'?`<button class="btn sm" data-act="othForm" data-study="${esc(st)}" data-cust="${esc(cid)}">+ 미리 신청 등록</button>`:''}</div>${othTable(ls,canEdit(cid)&&DB)}</section>`}).join('')
-    :`<div class="empty">${Q?'검색 결과가 없습니다.':'등록된 전기·전파 면제확인서가 없습니다. 판독 화면에서 품목을 「적합성평가」「전기용품」으로 고르거나, 위 「+ 등록」으로 미리 신청한 확인서를 넣으세요.'}</div>`}`}
+  ${list.length?studies2.map(st=>{const ls=list.filter(o=>(o.study||'(연구 없음)')===st);const cid=ls[0].cust;return `<section class="cx-oth"><div class="bar" style="margin:0"><h3 style="margin:0" class="mono">${esc(st)}</h3>${CB(cid,true)}<span class="grow"></span>${ed&&st!=='(연구 없음)'?`<button class="btn sm" data-act="othForm" data-study="${esc(st)}" data-cust="${esc(cid)}" ${isC?'data-kind="chem"':''}>+ 미리 신청 등록</button>`:''}</div>${othTable(ls,canEdit(cid)&&DB)}</section>`}).join('')
+    :`<div class="empty">${Q?'검색 결과가 없습니다.':isC?'등록된 화학물질확인명세서가 없습니다. 판독 화면에서 품목을 「화학물질」로 고르거나, 위 「+ 직접 등록」으로 넣으세요.':'등록된 전기·전파 면제확인서가 없습니다. 판독 화면에서 품목을 「적합성평가」「전기용품」으로 고르거나, 위 「+ 등록」으로 미리 신청한 확인서를 넣으세요.'}</div>`}`}
 function othTable(list,ed){return `<div class="tw"><table class="db-t"><thead><tr><th>종류</th><th>품목</th><th>상태</th><th>확인번호 · 승인번호</th><th>필증(스티커)</th><th>유니패스</th><th>운송장</th><th></th></tr></thead><tbody>${list.map(o=>{const aw=[...new Set([...(o.awbs||[]),o.bl?`${o.carrier}|${o.bl}`:''].filter(Boolean))];
     return `<tr><td><b>${OTH[o.kind].n}</b></td><td class="sm">${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}</td><td><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status}</span>${o.issued?`<div class="muted sm mono">${esc(o.issued)}</div>`:''}</td>
     <td class="mono sm">${esc(o.certNo||'—')}<div class="muted">${esc(o.approvalNo||'')}</div></td><td class="mono sm">${esc(stRange(o)||'—')}</td><td class="sm" style="white-space:normal">${othUpTxt(o)||'<span class="muted">조회 전</span>'}</td>
@@ -3597,7 +3597,7 @@ function drugView(){const Q=String(S.ctQ||'').trim().toUpperCase();
 function othParse(text,fname){const T=String(text||'').replace(/\r/g,'').replace(/[ \t ]+/g,' ');
   const g=re=>{const m=T.match(re);return m?m[1].trim():''};
   const ks=[...new Set((T.toUpperCase().match(/K\d{9}/g)||[]))].sort();
-  const kind=/적합성\s*평가|전파\s*법|국립\s*전파\s*연구원/.test(T)?'conf':/전기\s*용품|생활\s*용품|제품\s*안전|안전\s*인증|안전\s*확인|공급자\s*적합성/.test(T)?'elec':(ks.length?'elec':'');
+  const kind=/화학\s*물질\s*확인|화학물질관리협회|화학\s*물질\s*명세/.test(T)?'chem':/적합성\s*평가|전파\s*법|국립\s*전파\s*연구원/.test(T)?'conf':/전기\s*용품|생활\s*용품|제품\s*안전|안전\s*인증|안전\s*확인|공급자\s*적합성/.test(T)?'elec':(ks.length?'elec':'');
   const sticker=ks.length>0&&!/면제\s*확인서|신청\s*번호|요건\s*승인/.test(T);
   const apply=g(/신청\s*번호\s*[:：|]?\s*([0-9A-Z][0-9A-Z-]{7,})/i).toUpperCase();
   const approval=g(/승인\s*번호\s*[:：|]?\s*(\d{15,16})/);
@@ -3633,7 +3633,7 @@ function othBulkRender(){const rows=othBulkRows;const busy=rows.some(r=>!['읽�
   <div class="tw"><table class="db-t"><thead><tr><th>파일</th><th>종류</th><th>연구번호</th><th>품명 × 수량</th><th>확인번호 · 신청번호 · 승인번호</th><th>발급일</th><th>필증(스티커)</th><th>저장</th></tr></thead><tbody>
   ${rows.map(r=>{const p=r.p;if(!p)return `<tr><td class="sm">${esc(r.name)}</td><td colspan="7" class="sm">${r.st==='실패'?`<span style="color:var(--crit)">실패: ${esc(r.err||'')}</span>`:esc(r.st)+'…'}</td></tr>`;
     if(p.sticker)return `<tr><td class="sm">${esc(r.name)}</td><td><b>필증</b></td><td colspan="4" class="sm muted">${r.pairOf?`→ ${esc(r.pairOf)}에 붙임`:r.toOther?'→ 이미 등록된 확인서에 붙임':'<span style="color:var(--warn)">짝 확인서를 못 찾음 · 확인서 PDF도 함께 고르세요</span>'}</td><td class="mono sm">${esc(p.sf)}${p.st&&p.st!==p.sf?' ~ '+esc(p.st):''} (${p.n||'?'}장)</td><td class="sm">${r.pairOf||r.toOther?'✓':'—'}</td></tr>`;
-    return `<tr><td class="sm">${esc(r.name)}</td><td><select class="ob-in sm" data-n="${esc(r.name)}" data-k="kind"><option value="conf" ${p.kind==='conf'?'selected':''}>적합성평가</option><option value="elec" ${p.kind==='elec'?'selected':''}>전기용품</option></select></td>
+    return `<tr><td class="sm">${esc(r.name)}</td><td><select class="ob-in sm" data-n="${esc(r.name)}" data-k="kind"><option value="conf" ${p.kind==='conf'?'selected':''}>적합성평가</option><option value="chem" ${p.kind==='chem'?'selected':''}>화학물질</option><option value="elec" ${p.kind==='elec'?'selected':''}>전기용품</option></select></td>
       <td>${cell(r,'study','95597528ASH2001',130)}</td><td>${cell(r,'desc','품명',170)} × ${cell(r,'qty','수량',50)}</td>
       <td>${cell(r,'certNo','확인번호',120)}<br>${cell(r,'apply','신청번호',120)}<br>${cell(r,'approval','승인번호(16자리)',140)}</td><td>${cell(r,'issued','2026-11-13',96)}</td>
       <td class="mono sm">${cell(r,'sf','K…',100)} ~ ${cell(r,'st','K…',100)}${r.sticker?'<div class="muted">필증 PDF 짝 ✓</div>':''}</td>
