@@ -724,7 +724,7 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
   fill(certs,dc.map(r=>({no:r.no,study:r.study,model:r.model,item:r.item||'',qty:r.qty,start:r.start_date||null,end:r.end_date,exemptOnly:!!r.exempt_only,pdfPath:r.pdf_path||'',purpose:r.purpose||'',siteName:r.site_name||'',site:r.site||''})));
   fill(exempts,ex.map(r=>({blocked:r.blocked_at||null,blockReason:r.blocked_reason||'',blockBy:r.blocked_by||'',id:r.id,cert:r.cert_no,qty:r.qty,used:r.used,issued:r.issued,expiry:r.expiry,docNo:r.doc_no||'',invId:r.invoice_id||null,awb:r.awb||'',source:r.source||'',pdfPath:r.pdf_path||'',up:r.up_checked_at?{qty:r.up_qty,cleared:r.up_cleared,remain:r.up_remain,at:tz(r.up_checked_at),note:r.up_note||'',lines:r.up_lines}:null})));
   fill(invoices,iv.map(r=>({id:r.id,inv:r.inv_no||'',carrier:r.carrier||'',bl:r.bl||'',cust:r.customer_id,study:r.study||'',model:r.model||'',qty:r.qty||0,conf:+(r.conf??0),parsed:r.parsed,
-    status:r.status,xlCopied:r.xl_copied_at||null,siteNo:r.site_no||'',siteHosp:r.site_hosp||'',note:r.note||'',exempt:r.exempt_list||r.exempt_id,fc:r.field_conf||null,attachment:r.attachment||'',pdfPath:r.pdf_path||null,shipper:r.shipper||'',consignee:r.consignee||'',eta:r.eta||null,submitLink:r.submit_link||'',replyMode:r.reply_mode||'email',urgent:!!r.urgent,groupAddr:r.group_addr||'',aiNote:r.note||'',sender:r.sender||'',subject:r.subject||'',replyStatus:r.reply_status||null,received:tz(r.received),confirmed:tz(r.confirmed),sent:tz(r.sent),sentFirst:r.sent_first?tz(r.sent_first):null,fixReason:r.fix_reason||'',fixAt:r.fix_at||null,declared:tz(r.declared),cleared:tz(r.cleared),category:r.category||'device',routeId:r.route_id||null,drug:r.drug_info||null,nonreq:r.nonreq_items||null,docProto:r.doc_protocol||'',replyFiles:r.reply_files||null,applyMgmt:r.apply_mgmt||'',applyState:r.apply_state||'',applyAt:r.apply_at||null,applyChecked:r.apply_checked||null,cg:r.up_cargo_checked_at?{arr:r.up_arrived_at||r.up_arrived,declNo:r.up_decl_no||'',declAt:tz(r.up_declared_at),acc:tz(r.up_accepted_at),st:r.up_cargo_status||'',at:tz(r.up_cargo_checked_at),note:r.up_cargo_note||''}:null})).filter(i=>i.cust||!i.parsed));
+    status:r.status,xlCopied:r.xl_copied_at||null,siteNo:r.site_no||'',siteHosp:r.site_hosp||'',note:r.note||'',exempt:r.exempt_list||r.exempt_id,fc:r.field_conf||null,attachment:r.attachment||'',pdfPath:r.pdf_path||null,shipper:r.shipper||'',consignee:r.consignee||'',eta:r.eta||null,submitLink:r.submit_link||'',replyMode:r.reply_mode||'email',urgent:!!r.urgent,groupAddr:r.group_addr||'',aiNote:r.note||'',sender:r.sender||'',subject:r.subject||'',replyStatus:r.reply_status||null,replyTo:r.reply_to||'',replyCc:r.reply_cc||'',replySubject:r.reply_subject||'',clrStatus:r.clr_status||null,clrSubject:r.clr_subject||'',clrBody:r.clr_body||'',clrSent:r.clr_sent||null,clrBy:r.clr_by||'',clrNote:r.clr_note||'',received:tz(r.received),confirmed:tz(r.confirmed),sent:tz(r.sent),sentFirst:r.sent_first?tz(r.sent_first):null,fixReason:r.fix_reason||'',fixAt:r.fix_at||null,declared:tz(r.declared),cleared:tz(r.cleared),category:r.category||'device',routeId:r.route_id||null,drug:r.drug_info||null,nonreq:r.nonreq_items||null,docProto:r.doc_protocol||'',replyFiles:r.reply_files||null,applyMgmt:r.apply_mgmt||'',applyState:r.apply_state||'',applyAt:r.apply_at||null,applyChecked:r.apply_checked||null,cg:r.up_cargo_checked_at?{arr:r.up_arrived_at||r.up_arrived,declNo:r.up_decl_no||'',declAt:tz(r.up_declared_at),acc:tz(r.up_accepted_at),st:r.up_cargo_status||'',at:tz(r.up_cargo_checked_at),note:r.up_cargo_note||''}:null})).filter(i=>i.cust||!i.parsed));
   fill(logs,de.map(r=>({id:r.id,t:tz(r.t),inv:r.invoice_id,ex:r.exempt_id,qty:r.qty,before:r.before,after:r.after,by:r.by_name||'',type:r.type,cancelled:r.cancelled})));
   fill(stds,ks.map(r=>({id:r.id,cust:r.customer_id||'*',seg:r.seg,days:+r.days,from:r.from_date,note:r.note||''})));
   fill(holidays,ho.map(r=>({d:r.d,n:r.name})));
@@ -1548,6 +1548,48 @@ async function fxPaint(){const box=document.getElementById('fxBox');if(!box)retu
     <p class="muted sm" style="margin:6px 0 0">${o.date} 유럽중앙은행 기준환율 (참고용). 수입신고에는 관세청 과세환율을 씁니다.</p>`}
   catch(e){const b=document.getElementById('fxBox');if(b)b.innerHTML=`<div class="muted sm">환율을 불러오지 못했습니다. (${esc(e.message)})</div>`}}
 
+/* ---------- 수리 완료 안내 메일: 통관담당 본인 계정으로 원래 쿠리어 메일에 회신 (운송장마다 한 통) ---------- */
+const isCustomsOf=cid=>((cust(cid)||{}).customs||[]).includes(me().id);
+const clrG=i=>i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust):[i];
+function clrSender(cid){if(isCustomsOf(cid))return users.find(u=>u.id===me().id)||me();const ids=(cust(cid)||{}).customs||[];return ids.map(id=>users.find(u=>u.id===id)).find(u=>u&&u.active!==false&&!u.away)||null}
+function clrCell(i){const g=clrG(i);if(!g.every(x=>EV.cleared.f(x)))return '';if(!(canEdit(i.cust)||isCustomsOf(i.cust)))return '';
+  const st=(g.find(x=>x.clrStatus)||{}).clrStatus;const sent=(g.find(x=>x.clrSent)||{}).clrSent;
+  const w=h=>`<div style="margin-top:4px">${h}</div>`;
+  if(st==='발송 완료')return w(`<span class="pill p-g" title="${esc((g.find(x=>x.clrBy)||{}).clrBy||'')}">✉ 수리 안내 보냄${sent?' '+fdt(sent):''}</span>`);
+  if(st==='발송 대기')return w(`<span class="pill p-a" title="통관담당 PC의 Outlook에서 1분 안에 보냅니다">✉ 수리 안내 발송 대기</span> <button class="btn sm" data-act="clrCancel" data-id="${i.id}">취소</button>`);
+  if(st==='발송 실패')return w(`<span class="pill p-c" title="${esc((g.find(x=>x.clrNote)||{}).clrNote||'')}">수리 안내 실패</span> <button class="btn sm" data-act="clrOpen" data-id="${i.id}">다시 보내기</button>`);
+  return w(`<button class="btn sm pri" data-act="clrOpen" data-id="${i.id}" title="수입신고 수리 완료를 고객사에 메일로 안내합니다">✉ 수리 안내 보내기</button>`)}
+function clrOpen(id){const i=invoices.find(x=>x.id===+id);if(!i)return;const g=clrG(i).slice().sort((a,b)=>a.id-b.id);const c=cust(i.cust)||{};
+  const snd=clrSender(i.cust);const u=me();
+  const split=v=>String(v||'').split(/[,;\s]+/).map(x=>x.trim().replace(/^<|>$/g,'')).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const uniq=a=>[...new Set(a.map(x=>x.toLowerCase()))];
+  const sts=[...new Set(g.map(x=>x.study).filter(Boolean))].map(n=>studies.find(s=>s.no===n)).filter(Boolean);
+  const r0=g.find(x=>x.replyTo)||{};
+  let to=uniq(split(r0.replyTo||i.sender).concat(...sts.map(s=>split(s.mailTo))));
+  let cc=uniq(split(r0.replyCc).concat(...sts.map(s=>split(s.mailCc)))).filter(x=>!to.includes(x));
+  const prev=g.find(x=>x.clrStatus==='발송 실패');
+  const subj0=r0.replySubject||i.subject||'';const subj=prev&&prev.clrSubject?prev.clrSubject:(subj0?(/^\s*re\s*:/i.test(subj0)?subj0:'RE: '+subj0):`[수리 완료] ${i.carrier||''} ${fmtAwb(i.bl)||''}`);
+  const clrAt=g.map(x=>EV.cleared.f(x)).filter(Boolean).sort().pop();
+  const lines=g.map(x=>`- ${x.study?x.study+' · ':''}${x.model||''}${x.qty!=null?' × '+x.qty:''}`).join('\n');
+  const nm=snd?snd.name:u.name;
+  const body=`안녕하세요, 관세법인 한주 ${nm}입니다.\n\n아래 건 수입신고 수리 완료되어 안내드립니다.\n\n운송장: ${i.carrier||''} ${fmtAwb(i.bl)||''}${i.parsed&&i.inv&&i.inv!=='(판독 전)'?'\n인보이스: '+i.inv:''}${i.declNo?'\n수입신고번호: '+i.declNo:''}\n수리일시: ${clrAt?fdt(clrAt):'—'}\n품목:\n${lines}\n\n감사합니다.\n관세법인 한주 ${nm} 드림`;
+  openModal(`<h3>수리 완료 안내 보내기 <span class="muted sm mono">${esc(i.carrier||'')} ${esc(fmtAwb(i.bl)||'')}</span></h3>
+  <p class="note" style="margin:0">${snd?`보내는 사람: <b>${esc(snd.name)}</b> &lt;${esc(snd.email||'')}&gt; (통관담당) · 그 PC의 Outlook에서 원래 쿠리어 메일에 회신으로 1분 안에 보냅니다. 원래 메일이 그 Outlook에 없으면 같은 제목의 새 메일로 보냅니다.`:`<span style="color:var(--crit)">${esc(c.name||i.cust)} 고객사에 통관담당이 정해져 있지 않습니다. 고객사 관리에서 통관담당을 먼저 지정해 주세요.</span>`}</p>
+  <div class="form" style="grid-template-columns:1fr"><label>받는 사람 <span class="muted sm">(쿠리어 메일 회신 대상 + 연구 요건 메일 받는 사람)</span><input id="clrTo" value="${esc(to.join('; '))}"></label>
+  <label>참조 <span class="muted sm">(회신 참조 + 연구 요건 메일 참조)</span><input id="clrCc" value="${esc(cc.join('; '))}"></label>
+  <label>제목<input id="clrSubj" value="${esc(subj)}"></label>
+  <label>내용<textarea id="clrBody" rows="14" style="font-family:inherit">${esc(prev&&prev.clrBody&&!/<(p|br|div)\b/i.test(prev.clrBody)?prev.clrBody:body)}</textarea></label></div>
+  <p class="note" id="clrErr" style="margin:0;color:var(--crit)" hidden></p>
+  <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="clrSave" data-id="${i.id}" ${snd?'':'disabled'}>발송 대기로 올리기</button></div>`,'wide')}
+function clrSave(id){const i=invoices.find(x=>x.id===+id);if(!i)return;const v=k=>(document.getElementById(k)||{}).value||'';const er=document.getElementById('clrErr');
+  const to=v('clrTo').trim(),cc=v('clrCc').trim(),subj=v('clrSubj').trim(),body=v('clrBody');if(!to){er.textContent='받는 사람을 넣어 주세요';er.hidden=false;return}
+  const ids=clrG(i).map(x=>x.id);
+  if(!DB){clrG(i).forEach(x=>{x.clrStatus='발송 대기';x.clrBy=(clrSender(i.cust)||{}).email||''});closeModal();toast('수리 안내를 발송 대기로 올렸습니다 (예시)');render();return}
+  closeModal();toast('수리 안내를 발송 대기로 올리는 중…');
+  dbRun(async()=>{const by=await q(sb.rpc('queue_clr_notice',{p_ids:ids,p_to:to,p_cc:cc,p_subject:subj,p_body:body}));toast(`발송 대기로 올렸습니다. ${by}의 Outlook에서 1분 안에 보냅니다`)})}
+function clrCancel(id){const i=invoices.find(x=>x.id===+id);if(!i||!confirm('수리 안내 발송 대기를 취소할까요?'))return;const ids=clrG(i).map(x=>x.id);
+  if(!DB){clrG(i).forEach(x=>x.clrStatus=null);render();return}
+  dbRun(async()=>{await q(sb.rpc('cancel_clr_notice',{p_ids:ids}));toast('수리 안내 발송을 취소했습니다')})}
 function actionFor(i){if(!canEdit(i.cust))return '<span class="muted">조회만 가능</span>';
   if(issueOf(i.study)==='per_ship'&&['차감 대기','잔량 부족','확인서 없음'].includes(i.status))return `<button class="btn sm pri" data-act="shipReg" data-id="${i.id}" title="건별 발급 연구 · 발급된 면제확인서를 등록하면 확인서에서 차감">면제확인서 등록</button>${i.status==='확인서 없음'?` <button class="btn sm" data-act="confirm" data-id="${i.id}" title="모델명이 잘못 읽혔으면 여기서 고칩니다">품목 고치기</button>`:''}`;
   if(issueOf(i.study)==='mixed'&&['차감 대기','잔량 부족'].includes(i.status))return `<button class="btn sm pri" data-act="deduct" data-id="${i.id}" title="남은 수입요건면제확인서에서 차감">${i.status==='잔량 부족'?'다시 차감':'차감 실행'}</button> <button class="btn sm" data-act="shipReg" data-id="${i.id}" title="이번 건을 새로 발급받았으면 그 면제확인서를 등록">면제확인서 등록</button>`;
@@ -1578,7 +1620,7 @@ function todoStageG(g){return g.map(todoStage).sort((a,b)=>TODO_ORD[a]-TODO_ORD[
 const TODO_DK=[['rcv','수신일',i=>i.received],['arr','입항일',i=>EV.arrived.f(i)],['decl','신고일',i=>EV.declared.f(i)],['clr','수리일',i=>EV.cleared.f(i)]];
 const dayOf=v=>{if(!v)return '';const t=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;const d=new Date(t);return isNaN(d)?t.slice(0,10):ymd(d)};
 function vTodo(){
-  const u=me();const ro=u.role==='viewer';const since=todoSince();const show=S.todoShow||'all';const tab=ro?'flow':(S.todoTab||'list');
+  const u=me();const ro=u.role==='viewer';const since=todoSince();const show=({done:'clr'})[S.todoShow]||S.todoShow||'prog';const tab=ro?'flow':(S.todoTab||'list');
   const inPeriod=i=>!since||new Date(i.received)>=since;
   const base0=invoices.filter(i=>live(i)&&inScope(i.cust)&&inMyScope(i)&&(!S.cust||i.cust===S.cust));
   const tc=S.todoCat||'all';const inCat=i=>tc==='all'||(tc==='device'?['device','none'].includes(catOf(i)):catOf(i)===tc);
@@ -1603,7 +1645,10 @@ function vTodo(){
   const gkey=i=>i.bl?`${i.carrier}|${i.bl}|${i.cust}`:'#'+i.id;
   const pool=sPend.concat(sDone);const gst=new Map();{const m=new Map();pool.forEach(i=>{const k=gkey(i);if(!m.has(k))m.set(k,[]);m.get(k).push(i)});m.forEach((g,k)=>gst.set(k,todoStageG(g)))}
   const stN=k=>[...gst.values()].filter(v=>v===k).length;
-  const list=ST!=='all'?pool.filter(i=>gst.get(gkey(i))===ST):show==='done'?sDone:show==='todo'?sPend:pool;
+  // 수리 완료 건: 기본(진행 중)에서는 숨기고, 오늘 수리된 건만 ✓로 남김. 검색·날짜 검색 중이면 모두 보임
+  const today=ymd(NOW);const gClr=i=>gst.get(gkey(i))==='done';const clrToday=i=>dayOf(EV.cleared.f(i))===today;
+  const prog=pool.filter(i=>!gClr(i)||clrToday(i)),clrL=pool.filter(gClr);
+  const list=ST!=='all'?pool.filter(i=>gst.get(gkey(i))===ST):show==='clr'?clrL:show==='todo'?sPend:show==='all'||wide?pool:prog;
   const scope=(u.role==='admin'||u.role==='staff')?`<button class="chip ${S.todoScope==='mine'?'on':''}" data-act="scope" data-s="mine">내 담당</button><button class="chip ${S.todoScope==='all'?'on':''}" data-act="scope" data-s="all">전체</button>`:'';
   const nD=S.todoDays??7;const dchip=(n,l)=>`<button class="chip ${nD===n?'on':''}" data-act="todoDays" data-n="${n}">${l}</button>`;
   const schip=(k,l,n)=>`<button class="chip ${show===k?'on':''}" data-act="todoShow" data-s="${k}">${l} <span class="muted">${n}</span></button>`;
@@ -1616,7 +1661,7 @@ function vTodo(){
     <td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}" title="진행 현황·상세 보기"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl)||'운송장 없음')}</span></button></td>
     <td class="wrapc">${item}</td>
     <td class="wrapc">${catOf(i)==='forward'?`<span class="pill p-a" style="margin-right:4px">${esc((routeOf(i)||{}).name||'전달')}</span>`:catOf(i)==='drug'?'<span class="pill p-w" style="margin-right:4px">의약품</span>':''}${dn?`<span class="pill p-g">✓ ${di[0]}</span><div class="muted sm">${esc(i.status)}</div>`:pill(i.status)+(i.note?`<div class="muted sm">${esc(i.note)}</div>`:'')}${!dn&&!inPeriod(i)?'<div class="sm" style="color:var(--warn)">기간 전부터 미처리</div>':''}${!dn&&i.cleared?'<div class="sm" style="color:var(--crit);font-weight:600">이미 수리됨 · 차감 필요</div>':''}${othItems(i).length?`<div style="margin-top:3px">${othPills(i)}</div>`:''}</td>
-    <td>${dn?`<span class="muted mono">${fdt(di[1])}</span>`:actionFor(i)}${i.urgent&&!i.sent?'<div style="margin-top:4px"><span class="pill p-w">회신 요망</span></div>':''}</td>
+    <td>${dn?`<span class="muted mono">${fdt(di[1])}</span>`:actionFor(i)}${clrCell(i)}${i.urgent&&!i.sent?'<div style="margin-top:4px"><span class="pill p-w">회신 요망</span></div>':''}</td>
     <td class="mono">${cgCell(i)}</td></tr>`};
   // 고객사 구분 없이 한 목록으로, 최근에 받은 건부터 (고객사는 위 칩으로 고름)
   const ts=i=>{const t=new Date(i.received).getTime();return isNaN(t)?0:t};
@@ -1634,7 +1679,7 @@ function vTodo(){
     <td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}" title="품목·진행 현황 보기"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl))}</span></button></td>
     <td class="wrapc"><div class="it"><span class="mono">${esc(sts.join(', ')||'—')}</span></div><div class="it-m"><b>품목 ${g.length}개</b> <span class="muted sm">· 합계 ${g.reduce((a,x)=>a+(+x.qty||0),0)}개</span></div><div class="muted sm" title="${esc(g.map(x=>`${x.model} × ${x.qty}`).join('\n'))}">${esc(shortModel(i.model))}${g.length>1?` 외 ${g.length-1}`:''}</div></td>
     <td class="wrapc">${dn?`<span class="pill p-g">✓ ${last[0]}</span>`:Object.entries(cnt).map(([k,n])=>`${pill(k)}${n>1||need.length<g.length?` <b class="mono sm">${n}</b>`:''}`).join(' ')}${!dn&&need.length<g.length?`<div class="muted sm">완료 ${g.length-need.length}개</div>`:''}${!dn&&i.cleared?'<div class="sm" style="color:var(--crit);font-weight:600">이미 수리됨 · 차감 필요</div>':''}${othItems(i).length?`<div style="margin-top:3px">${othPills(i)}</div>`:''}</td>
-    <td>${dn?`<span class="muted mono">${fdt(last[1])}</span>`:act}</td>
+    <td>${dn?`<span class="muted mono">${fdt(last[1])}</span>`:act}${clrCell(i)}</td>
     <td class="mono">${cgCell(i)}</td></tr>`};
   const rows=groups.map(grow).join('');
   const QFS=[['all','전체 항목'],['bl','B/L · 운송장'],['study','연구번호'],['model','모델 · 품명'],['consignee','병원 · 발송처'],['decl','수입신고번호'],['doc','면제확인서 발급번호'],['inv','인보이스 번호'],['proto','Protocol · 전달 담당']];
@@ -1647,11 +1692,11 @@ function vTodo(){
   const pl=since&&!(START&&since<new Date(START+'T00:00:00'))?`${fdt(iso(since)).slice(0,5)}부터 오늘까지`:START?`운영 시작일(${START.slice(5)})부터 오늘까지`:'전체 기간';
   return header('할 일',ro?`<span class="muted sm">조회 전용 · 진행 단계 · 리드타임</span> <button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`:`${pdbBtn()}${!isClient()?'<button class="btn" data-act="xlOpen" title="할 일 목록을 고객사가 관리하는 엑셀(JANSSEN Import Data List · ROCHE SCHEDULE) 열 순서로 복사해 이어 붙입니다">고객사 엑셀에 이어 쓰기</button> ':''}<button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="미처리 건의 입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`+(DB&&!isClient()?` <button class="btn" data-act="manInv" title="메일로 들어오지 않은 운송장(예: 시스템 전에 도착해 보류된 지난 건)을 직접 만들어 판독 · 차감 · 요건 전달을 이어 갑니다">+ 운송장 직접 등록</button>`:'')+(DB?'':` <button class="btn" data-act="newmail">새 인보이스 메일 받기</button>`))+
   `<div class="bar">${scope}${scope?'<span style="width:8px"></span>':''}${custChips()}</div>
-  <div class="bar">${dchip(1,'오늘')}${dchip(7,'최근 7일')}${dchip(30,'최근 30일')}${dchip(0,START?'시작일부터':'전체')}<span style="width:12px"></span>${schip('all','모두',pend.length+done.length)}${schip('todo','처리할 일',pend.length)}${schip('done','완료',done.length)}</div>
+  <div class="bar">${dchip(1,'오늘')}${dchip(7,'최근 7일')}${dchip(30,'최근 30일')}${dchip(0,START?'시작일부터':'전체')}<span style="width:12px"></span>${schip('prog','진행 중',prog.length)}${schip('todo','처리할 일',pend.length)}${schip('clr','수리 완료',clrL.length)}${schip('all','모두',pool.length)}</div>
   <div class="tabs" role="tablist">${ro?'':`<button role="tab" class="tab ${tab==='list'?'on':''}" data-act="todoTab" data-t="list" aria-selected="${tab==='list'}">할 일 목록</button>`}<button role="tab" class="tab ${tab==='flow'?'on':''}" data-act="todoTab" data-t="flow" aria-selected="${tab==='flow'}">진행 단계 · 리드타임</button></div>
   <div class="bar"><span class="muted sm">업무 구분</span>${cchip('all','전체')}${cchip('device','의료기기 요건')}${cchip('forward','담당자 전달')}${cchip('drug','임상의약품')}${base0.some(i=>['radio','elec'].includes(catOf(i)))?cchip('radio','전파')+cchip('elec','전기'):''}</div>
-  <div class="panel"><p class="lead"><b>${pl}</b> 받은 인보이스, 최근 순. <b>운송장 번호를 누르면</b> 진행 현황과 상세가 열립니다. 끝난 건은 흐리게 「✓ 완료」로 남고, 기간 전에 받은 미처리 건도 함께 보입니다.${old?` <span style="color:var(--warn)">(기간 전부터 미처리 ${old}건)</span>`:''}</p>
-  ${search}${dBar}${stBar}${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">처리할 일 <b style="color:var(--fg)">${pend.length}</b>건 · 완료 ${done.length}건${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`<table class="todo-t"><thead><tr><th>수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='done'?'이 기간에 완료한 건이 없습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='done'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
+  <div class="panel"><p class="lead"><b>${pl}</b> 받은 인보이스, 최근 순. <b>운송장 번호를 누르면</b> 진행 현황과 상세가 열립니다. <b>진행 중</b>에는 수리 전인 건만 보이고, 오늘 수리된 건은 ✓로 하루만 남습니다. 지난 수리 완료 건은 「수리 완료」 칩이나 검색으로 찾을 수 있습니다. 기간 전에 받은 미처리 건도 함께 보입니다.${old?` <span style="color:var(--warn)">(기간 전부터 미처리 ${old}건)</span>`:''}</p>
+  ${search}${dBar}${stBar}${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">처리할 일 <b style="color:var(--fg)">${pend.length}</b>건 · 완료 ${done.length}건${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`<table class="todo-t"><thead><tr><th>수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='clr'?'이 기간에 수리 완료된 건이 없습니다.':show==='prog'?'진행 중인 건이 없습니다. 지난 건은 「수리 완료」·「모두」에서 볼 수 있습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='clr'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
 
 function vFlow(){
   const list=invoices.filter(i=>inScope(i.cust)&&i.parsed).sort((a,b)=>b.received.localeCompare(a.received));
@@ -1839,7 +1884,7 @@ function shipData(no){const mode=studyMode(no);const T=new Map();
   list.forEach(r=>Object.entries(r.by).forEach(([k,b])=>{const t=T.get(k);t.ship+=b.qty;Object.entries(b.kits).forEach(([kn,v])=>{t.kitQty[kn]=(t.kitQty[kn]||0)+v;if(!t.kits.some(k=>k.toLowerCase()===kn.toLowerCase()))t.kits.push(kn)})}));
   return {mode,types:[...T.values()],rows:list}}
 const KITACT={cmSel:d=>{S.cmSel=d.c;render()},routeQuick:d=>routeQuick(d.id),routeQuickSave:d=>routeQuickSave(d.id),setupOpen:()=>setupOpen(),setupSync:()=>setupSync(),pendIgT:()=>{S.pendIg=!S.pendIg;openPending()},pendIgnore:async d=>{const ms=[...document.querySelectorAll('.pend-ck:checked')].map(x=>x.dataset.m);if(!ms.length){toast('뺄 건을 체크해 주세요');return}const on=d.on==='1';
-    try{const n=await q(sb.rpc('ignore_pending',{p_mgmt:ms,p_on:on}));toast(on?`${n}건을 보류에서 뺐습니다`:`${n}건을 다시 보류로 돌렸습니다`);await loadAll();render();openPending()}catch(e){toast('실패: '+(/ignore_pending|function/i.test(e.message)?'upgrade-32.sql을 먼저 실행해 주세요':e.message))}},studyNew:d=>studyForm(null,d&&d.c),studyEdit:d=>studyForm(d.s),studySave:d=>studySave(d.s||''),certEdit:d=>certEditOpen(d.no),manInv:()=>manInvOpen(),manInvSave:()=>manInvSave(),exUpStudy:d=>exUpStudy(d.s),syncNowCust:d=>syncNowCust(d.c),certSite:d=>certSiteOpen(d.no),certSiteRead:d=>certSiteRead(d.no),certSiteSave:d=>certSiteSave(d.no),studySites:d=>studySitesOpen(d.s),siteMode:d=>studySiteMode(d.s,d.on==='1'),siteRow:()=>siteRowAdd(),siteSave:d=>studySitesSave(d.s),siteReadAll:d=>studySitesRead(d.s),invSite:d=>invSitePick(+d.id),invSiteSave:d=>invSiteSave(+d.id),certSplit:d=>certSplit(d.no),certEditSave:d=>certEditSave(d.no),certUpdGo:()=>certUpdGo(),certUpdSkip:()=>{(S.certUpd||[]).shift();closeModal();if((S.certUpd||[]).length)setTimeout(certUpdOpen,300);else if((S.caQueue||[]).length)setTimeout(caNext,300)},smOpen:d=>{S.smQ='';smModal(d.c)},smClose:()=>{closeModal();render()},smPaste:()=>openModal(`<h3>연구별 참조 붙여넣기</h3><p class="note">엑셀에서 「연구번호 | 참조 메일 | (선택) 받는 사람」 열을 복사해 붙여 넣으세요. 참조 메일은 한 칸에 쉼표로 여러 명 넣을 수 있습니다. 같은 연구가 여러 줄이면 참조를 합칩니다.</p>
+    try{const n=await q(sb.rpc('ignore_pending',{p_mgmt:ms,p_on:on}));toast(on?`${n}건을 보류에서 뺐습니다`:`${n}건을 다시 보류로 돌렸습니다`);await loadAll();render();openPending()}catch(e){toast('실패: '+(/ignore_pending|function/i.test(e.message)?'upgrade-32.sql을 먼저 실행해 주세요':e.message))}},studyNew:d=>studyForm(null,d&&d.c),studyEdit:d=>studyForm(d.s),studySave:d=>studySave(d.s||''),certEdit:d=>certEditOpen(d.no),manInv:()=>manInvOpen(),clrOpen:d=>clrOpen(d.id),clrSave:d=>clrSave(d.id),clrCancel:d=>clrCancel(d.id),manInvSave:()=>manInvSave(),exUpStudy:d=>exUpStudy(d.s),syncNowCust:d=>syncNowCust(d.c),certSite:d=>certSiteOpen(d.no),certSiteRead:d=>certSiteRead(d.no),certSiteSave:d=>certSiteSave(d.no),studySites:d=>studySitesOpen(d.s),siteMode:d=>studySiteMode(d.s,d.on==='1'),siteRow:()=>siteRowAdd(),siteSave:d=>studySitesSave(d.s),siteReadAll:d=>studySitesRead(d.s),invSite:d=>invSitePick(+d.id),invSiteSave:d=>invSiteSave(+d.id),certSplit:d=>certSplit(d.no),certEditSave:d=>certEditSave(d.no),certUpdGo:()=>certUpdGo(),certUpdSkip:()=>{(S.certUpd||[]).shift();closeModal();if((S.certUpd||[]).length)setTimeout(certUpdOpen,300);else if((S.caQueue||[]).length)setTimeout(caNext,300)},smOpen:d=>{S.smQ='';smModal(d.c)},smClose:()=>{closeModal();render()},smPaste:()=>openModal(`<h3>연구별 참조 붙여넣기</h3><p class="note">엑셀에서 「연구번호 | 참조 메일 | (선택) 받는 사람」 열을 복사해 붙여 넣으세요. 참조 메일은 한 칸에 쉼표로 여러 명 넣을 수 있습니다. 같은 연구가 여러 줄이면 참조를 합칩니다.</p>
   <textarea id="smTxt" rows="10" style="width:100%" placeholder="BO45853	a@roche.com, b@roche.com
 WP45722	c@roche.com"></textarea><p class="note" id="smErr" style="margin:0;color:var(--crit)" hidden></p>
   <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="smPasteSave">저장</button></div>`),
@@ -2771,7 +2816,7 @@ function flowTable(list0){if(!list0.length)return '';
   const list=[...gm.values()].map(g=>{const r=g.slice().sort((a,b)=>pr(a)-pr(b)||a.id-b.id)[0];return Object.assign(Object.create(Object.getPrototypeOf(r)),r,{_n:g.length,_studies:[...new Set(g.map(x=>x.study||x.docProto).filter(Boolean))].join(', ')})});
   return `<div class="legend" style="margin-bottom:8px"><span><span class="sw" style="background:var(--accent)"></span>끝난 단계</span><span><span class="sw" style="background:var(--warn)"></span>기준을 넘긴 단계</span><span class="muted sm">리드타임은 영업일(하루 9시간) 기준</span></div>
   <div class="tw"><table class="flow-t"><thead><tr><th>수신</th><th>고객사</th><th>운송장</th><th>진행</th><th class="num">리드타임</th><th>기준</th></tr></thead><tbody>${list.map(i=>{const L=leadInfo(i);
-    return `<tr><td class="mono rc">${rcvCell(i)}</td><td>${CB(i.cust)}</td><td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl)||'—')}</span></button><div class="muted sm">${esc(i._studies||i.study||i.docProto||'')}${i._n>1?` · 품목 ${i._n}개`:''}</div></td>
+    return `<tr><td class="mono rc">${rcvCell(i)}</td><td>${CB(i.cust)}</td><td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl)||'—')}</span></button><div class="muted sm">${esc(i._studies||i.study||i.docProto||'')}${i._n>1?` · 품목 ${i._n}개`:''}</div>${clrCell(i)}</td>
     <td>${steps(i)}</td><td class="num mono">${f1(L.lt)}일${i.cleared?'':'<div class="muted sm">진행 중</div>'}</td><td>${L.st?`<span class="pill ${L.over?'p-w':'p-g'}">${L.over?'초과':'기준 안'} · ${L.st.days}일</span>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
 function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust):[i];const c=i.cg;const L=leadInfo(i);const rt=routeOf(i);
   const kv=(k,v)=>v?`<div class="kv"><span>${k}</span><b>${v}</b></div>`:'';
@@ -2790,7 +2835,7 @@ function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter
   <h4 class="dt-h">메일 · 회신</h4>
   <div class="dt-sum">${kv('발송처',esc(i.shipper||''))}${kv('수취처',esc(i.consignee||''))}${kv('보낸 사람',esc(i.sender||''))}${kv('받은 주소',esc(i.groupAddr||''))}${kv('회신',i.sent?`${fdt(i.sent)} 완료`:i.replyStatus?esc(i.replyStatus):'아직 안 함')}${i.docProto?kv('Protocol',`<span class="mono">${esc(i.docProto)}</span>`):''}</div>
   ${i.subject?`<p class="note" style="margin:0">제목: ${esc(i.subject)}</p>`:''}
-  <div class="bar">${i.pdfPath||!DB?`<button class="btn sm" data-act="evid" data-id="${i.id}">판독 근거</button>`:''}${DB&&i.pdfPath?`<button class="btn sm" data-act="openPdf" data-id="${i.id}">인보이스 PDF</button><button class="btn sm" data-act="ocrText" data-id="${i.id}">읽은 글자</button>`:''}${DB&&canEdit(i.cust)&&!i.sent?`<button class="btn sm" data-act="invUpload" data-id="${i.id}" title="메일에 인보이스가 빠졌거나 라벨만 저장된 경우, 인보이스 PDF·Word를 직접 올려 다시 판독">인보이스 올리기</button>`:''}<span class="grow"></span><button class="btn" data-act="close">닫기</button>${(()=>{const nd=all.filter(needsAction);if(all.length<2)return needsAction(i)?actionFor(i):'';
+  <div class="bar">${i.pdfPath||!DB?`<button class="btn sm" data-act="evid" data-id="${i.id}">판독 근거</button>`:''}${DB&&i.pdfPath?`<button class="btn sm" data-act="openPdf" data-id="${i.id}">인보이스 PDF</button><button class="btn sm" data-act="ocrText" data-id="${i.id}">읽은 글자</button>`:''}${DB&&canEdit(i.cust)&&!i.sent?`<button class="btn sm" data-act="invUpload" data-id="${i.id}" title="메일에 인보이스가 빠졌거나 라벨만 저장된 경우, 인보이스 PDF·Word를 직접 올려 다시 판독">인보이스 올리기</button>`:''}${clrCell(i).replace(/^<div[^>]*>|<\/div>$/g,'')}<span class="grow"></span><button class="btn" data-act="close">닫기</button>${(()=>{const nd=all.filter(needsAction);if(all.length<2)return needsAction(i)?actionFor(i):'';
     if(nd.length>1&&nd.every(x=>x.status==='차감 대기'&&issueOf(x.study)!=='per_ship'))return `<button class="btn pri" data-act="deductAll" data-ids="${nd.map(x=>x.id).join(',')}">${nd.length}개 품목 모두 차감</button>`;
     if(nd.some(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship'&&['차감 대기','잔량 부족'].includes(x.status)))return `<button class="btn pri" data-act="shipReg" data-id="${(nd.find(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship')||nd[0]).id}">${nd.some(x=>x.status==='발급 신청')?'신청 정보 · 면제확인서 등록':'면제확인서 신청·등록 (모든 품목)'}</button>`;
     if(nd.length&&nd.every(x=>READY(x)&&!x.sent))return actionFor(nd[0]);return ''})()}</div>`,'wide');document.getElementById('modalBox').dataset.dt=i.id}
@@ -2799,7 +2844,7 @@ function manInvOpen(){const cs=customers.filter(c=>canEdit(c.id));if(!cs.length)
   openModal(`<h3>운송장 직접 등록</h3><p class="note" style="margin:0">메일로 들어오지 않은 운송장을 만듭니다. 예: 시스템 전에 도착해 요건이 없어 보류됐다가 이제 면제확인서를 받은 건. 등록하면 바로 판독 창이 열려 품목(연구번호 · 모델 · 수량)을 넣고, 평소처럼 차감 → 요건 전달로 이어집니다.</p>
   <div class="form" style="grid-template-columns:1fr 1fr">
     <label>고객사<select id="miCust">${cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label>
-    <label>운송사<select id="miCar">${Object.keys(CARR).map(k=>`<option>${esc(k)}</option>`).join('')}<option value="">기타</option></select></label>
+    <label>운송사<select id="miCar"><option value="">— 골라 주세요 —</option>${Object.keys(CARR).map(k=>`<option>${esc(k)}</option>`).join('')}<option value="기타">기타</option></select></label>
     <label>운송장 번호 (AWB)<input id="miBl" class="mono" placeholder="예: 546658906765"></label>
     <label>인보이스 번호 <span class="muted sm">(선택)</span><input id="miInv" class="mono"></label>
     <label>수신일 (도착 · 접수일)<input id="miRc" type="date" value="${ymd(NOW)}"></label>
@@ -2808,7 +2853,7 @@ function manInvOpen(){const cs=customers.filter(c=>canEdit(c.id));if(!cs.length)
   <p class="note" id="miErr" style="margin:0;color:var(--crit)" hidden></p>
   <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="manInvSave">등록하고 품목 넣기</button></div>`)}
 async function manInvSave(){const v=id=>((document.getElementById(id)||{}).value||'').trim();const er=document.getElementById('miErr');const err=m=>{er.textContent=m;er.hidden=false};
-  const bl=v('miBl').replace(/\s/g,'').toUpperCase(),car=v('miCar');if(!bl)return err('운송장 번호를 넣어 주세요');
+  const bl=v('miBl').replace(/\s/g,'').toUpperCase(),car=v('miCar');if(!bl)return err('운송장 번호를 넣어 주세요');if(!car)return err('운송사를 골라 주세요');
   const f=((document.getElementById('miPdf')||{}).files||[])[0];
   try{let path=null;if(f){path=`${safeName(car||'etc')}/${safeName(bl)}/${safeName(f.name)}`;const up=await sb.storage.from('invoices').upload(path,f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error}
     const id=await q(sb.rpc('add_manual_invoice',{p:{customer:v('miCust'),carrier:car||null,bl,inv_no:v('miInv'),received:v('miRc')?v('miRc')+'T09:00:00+09:00':null,note:v('miNote'),pdf_path:path,attachment:f?f.name:null}}));
