@@ -1564,19 +1564,21 @@ function clrOpen(id){const i=invoices.find(x=>x.id===+id);if(!i)return;const g=c
   const split=v=>String(v||'').split(/[,;\s]+/).map(x=>x.trim().replace(/^<|>$/g,'')).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
   const uniq=a=>[...new Set(a.map(x=>x.toLowerCase()))];
   const sts=[...new Set(g.map(x=>x.study).filter(Boolean))].map(n=>studies.find(s=>s.no===n)).filter(Boolean);
-  const r0=g.find(x=>x.replyTo)||{};
-  let to=uniq(split(r0.replyTo||i.sender).concat(...sts.map(s=>split(s.mailTo))));
-  let cc=uniq(split(r0.replyCc).concat(...sts.map(s=>split(s.mailCc)))).filter(x=>!to.includes(x));
+  // 받는 사람: 원래 쿠리어 메일을 보낸 사람 / 참조: 고객사 그룹메일 + 연구 지정 담당자(요건 메일 받는 사람·참조)
+  const o=g.find(x=>split(x.sender).length&&!/^\[직접 등록\]/.test(x.subject||''))||{};
+  let to=uniq(split(o.sender));
+  const gms=mailboxes.filter(m=>m.cust===i.cust).map(m=>m.addr);
+  let cc=uniq(split(gms.join(';')).concat(...sts.map(s=>split(s.mailTo).concat(split(s.mailCc))))).filter(x=>!to.includes(x));
   const prev=g.find(x=>x.clrStatus==='발송 실패');
-  const subj0=r0.replySubject||i.subject||'';const subj=prev&&prev.clrSubject?prev.clrSubject:(subj0?(/^\s*re\s*:/i.test(subj0)?subj0:'RE: '+subj0):`[수리 완료] ${i.carrier||''} ${fmtAwb(i.bl)||''}`);
+  const subj0=o.subject||'';const subj=prev&&prev.clrSubject?prev.clrSubject:(subj0?(/^\s*re\s*:/i.test(subj0)?subj0:'RE: '+subj0):`[수리 완료] ${i.carrier||''} ${fmtAwb(i.bl)||''}`);
   const clrAt=g.map(x=>EV.cleared.f(x)).filter(Boolean).sort().pop();
   const lines=g.map(x=>`- ${x.study?x.study+' · ':''}${x.model||''}${x.qty!=null?' × '+x.qty:''}`).join('\n');
   const nm=snd?snd.name:u.name;
   const body=`안녕하세요, 관세법인 한주 ${nm}입니다.\n\n아래 건 수입신고 수리 완료되어 안내드립니다.\n\n운송장: ${i.carrier||''} ${fmtAwb(i.bl)||''}${i.parsed&&i.inv&&i.inv!=='(판독 전)'?'\n인보이스: '+i.inv:''}${i.declNo?'\n수입신고번호: '+i.declNo:''}\n수리일시: ${clrAt?fdt(clrAt):'—'}\n품목:\n${lines}\n\n감사합니다.\n관세법인 한주 ${nm} 드림`;
   openModal(`<h3>수리 완료 안내 보내기 <span class="muted sm mono">${esc(i.carrier||'')} ${esc(fmtAwb(i.bl)||'')}</span></h3>
   <p class="note" style="margin:0">${snd?`보내는 사람: <b>${esc(snd.name)}</b> &lt;${esc(snd.email||'')}&gt; (통관담당) · 그 PC의 Outlook에서 원래 쿠리어 메일에 회신으로 1분 안에 보냅니다. 원래 메일이 그 Outlook에 없으면 같은 제목의 새 메일로 보냅니다.`:`<span style="color:var(--crit)">${esc(c.name||i.cust)} 고객사에 통관담당이 정해져 있지 않습니다. 고객사 관리에서 통관담당을 먼저 지정해 주세요.</span>`}</p>
-  <div class="form" style="grid-template-columns:1fr"><label>받는 사람 <span class="muted sm">(쿠리어 메일 회신 대상 + 연구 요건 메일 받는 사람)</span><input id="clrTo" value="${esc(to.join('; '))}"></label>
-  <label>참조 <span class="muted sm">(회신 참조 + 연구 요건 메일 참조)</span><input id="clrCc" value="${esc(cc.join('; '))}"></label>
+  <div class="form" style="grid-template-columns:1fr"><label>받는 사람 <span class="muted sm">(원래 쿠리어 메일을 보낸 사람)</span>${to.length?'':' <span class="sm" style="color:var(--warn)">직접 등록한 운송장이라 쿠리어 메일 주소가 없습니다 · 넣어 주세요</span>'}<input id="clrTo" value="${esc(to.join('; '))}"></label>
+  <label>참조 <span class="muted sm">(고객사 그룹메일 + 연구 지정 담당자)</span><input id="clrCc" value="${esc(cc.join('; '))}"></label>
   <label>제목<input id="clrSubj" value="${esc(subj)}"></label>
   <label>내용<textarea id="clrBody" rows="14" style="font-family:inherit">${esc(prev&&prev.clrBody&&!/<(p|br|div)\b/i.test(prev.clrBody)?prev.clrBody:body)}</textarea></label></div>
   <p class="note" id="clrErr" style="margin:0;color:var(--crit)" hidden></p>
