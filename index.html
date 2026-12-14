@@ -2435,7 +2435,7 @@ function xbNewHtml(r,k){const d=r.doc;return `<div><span class="pill p-a">새로
 function exMatch(text,fname){const toks=new Set([...String(text+' '+fname).matchAll(/\d[\d\- ]{13,24}\d/g)].map(m=>m[0].replace(/\D/g,'')).filter(x=>x.length>=15&&x.length<=17));const dig={includes:d=>toks.has(d)};const hay=(text+' '+fname).toUpperCase().replace(/\s+/g,'');
   let hit=exempts.filter(e=>e.docNo&&e.docNo.replace(/\D/g,'').length>=15&&dig.includes(e.docNo.replace(/\D/g,'')));
   if(!hit.length){const bases=[...new Set(exempts.map(e=>exBase(e.id)).filter(b=>b.length>=6))].filter(b=>{const k=b.toUpperCase().replace(/\s+/g,'');const i=hay.indexOf(k);return i>=0&&!/\d/.test(hay[i+k.length]||'')});
-    bases.sort((a,b)=>b.length-a.length);if(bases.length)hit=exempts.filter(e=>exBase(e.id)===bases[0])}
+    bases.sort((a,b)=>b.length-a.length);if(bases.length)hit=exempts.filter(e=>exBase(e.id)===bases[0]&&!(toks.size&&e.docNo&&!toks.has(e.docNo.replace(/\D/g,''))))}// 관리번호가 같아도 발급번호가 다르면 다른 면제확인서(같은 관리번호로 재발급) → 새로 등록
   return [...new Set(hit)].filter(e=>canEdit(certCust(certs.find(c=>c.no===e.cert)||{})))}
 function exPdfBulk(){S.xbStudy=null;const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='application/pdf,.pdf';
   inp.onchange=()=>exPdfBulkFiles([...inp.files]);inp.click()}
