@@ -292,7 +292,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .todo-t tbody tr:last-child{border-bottom:0}}
 @media (max-width:520px){.todo-t tr{grid-template-columns:auto minmax(0,1fr)}.todo-t td:nth-child(6){grid-column:1/-1;grid-row:auto}.todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/-1}}
 .uc-f{margin:10px 0}.uc-l{margin-bottom:4px}.uc-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:40px}.uc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface-3);border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px}.uc-in{border:0;outline:0;flex:1;min-width:160px;background:transparent;font:inherit;padding:4px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}.ct-mode button{border:0;border-left:1px solid var(--line);background:none;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}.ct-mode button:first-child{border-left:0}.ct-mode button.on{background:var(--accent);color:#fff;font-weight:600}.ex-list td,.ex-list th{white-space:nowrap}.ex-list tr.dim td{opacity:.55}
 .u-c.vw{border-style:dashed}
 .u-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .ct-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.ct-tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}.ct-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -1050,6 +1050,8 @@ function change(k,el){if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x
   if(k==='upQ'){S.upQ=el.value;render();return}
   if(k==='custSel'){S.cust=el.value||null;render();return}
   if(k==='ctQ'){S.ctQ=el.value;S.ctAllG=false;render();return}
+  if(k==='ctListCert'){S.ctListCert=S.ctListCert||{};S.ctListCert[el.dataset.s]=el.value;render();return}
+  if(k==='ctListSt'){S.ctListSt=el.value;render();return}
   if(k==='ctF'){S.ctF=el.value;render();return}
   if(k==='ctOld'){S.ctOld=el.checked;render();return}
   if(k==='upExp'){S.upExp=el.checked;render();return}
@@ -1084,7 +1086,7 @@ function change(k,el){if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x
 function openModal(h,cls){const mb=document.getElementById('modalBox');mb.className='box'+(cls?' '+cls:'');mb.dataset.dt='';mb.innerHTML=h;document.getElementById('modal').hidden=false;const f=document.querySelector('#modalBox input,#modalBox button');if(f)f.focus()}
 function closeModal(){document.getElementById('modal').hidden=true;tabMark(null)}
 /* ---------- 화면 탭: 처리하던 화면(메뉴·검색·고른 연구·열어 둔 운송장)을 탭으로 남겨 오가기 ---------- */
-const TAB_KEYS=['cust','logQ','cmSel','ctSel','ctF','ctAllG','ctQ','ctOld','todoQ','todoTab','todoShow','todoSt','todoDK','todoD1','todoD2','ctTab','todoScope','todoQF','todoCat','upsMode','upQ','upF','upExp','kpiMonth','itQ','ib','open'];
+const TAB_KEYS=['cust','logQ','cmSel','ctSel','ctF','ctAllG','ctQ','ctOld','ctList','ctListCert','ctListSt','todoQ','todoTab','todoShow','todoSt','todoDK','todoD1','todoD2','ctTab','todoScope','todoQF','todoCat','upsMode','upQ','upF','upExp','kpiMonth','itQ','ib','open'];
 const TAB_DEF={cust:null,todoScope:'mine',kpiMonth:'all',open:{}};
 const TAB_MAX=8;
 function tabSnap(){const o={};for(const k of TAB_KEYS)if(S[k]!==undefined){try{o[k]=JSON.parse(JSON.stringify(S[k]))}catch(e){}}return o}
@@ -1853,6 +1855,21 @@ async function studySitesRead(st){const gs=certGroups(certs.filter(c=>c.study===
 function certGroups(cs){const m=new Map();for(const c of cs){const b=String(c.no).replace(/\s*\([^)]*\)\s*$/,'').trim();if(!m.has(b))m.set(b,{base:b,cs:[]});m.get(b).cs.push(c)}
   const out=[...m.values()];out.forEach(g=>g.cs.sort((a,b)=>String(a.model).localeCompare(String(b.model))));return out.sort((a,b)=>a.base.localeCompare(b.base))}
 const typeTokOfUi=s=>{const m=String(s||'').match(/\btype\s*([0-9]+[a-z]?)\b/i);return m?m[1].toLowerCase():''};
+// 확인서 화면 · 연구별 「면제확인서 목록」: 시험용의료기기확인서 번호를 골라 그 확인서로 발급된 수입요건면제확인서만 표로 봄
+function ctModeBar(sel){if(!sel||sel.empty||sel.cs.every(c=>c.exemptOnly))return '';const on=!!S.ctList;
+  return `<div class="seg ct-mode" role="tablist" aria-label="보기 방식" style="margin:0 0 10px"><button role="tab" aria-selected="${!on}" class="${on?'':'on'}" data-act="ctList" data-v="0">확인서별 보기</button><button role="tab" aria-selected="${on}" class="${on?'on':''}" data-act="ctList" data-v="1">면제확인서 목록</button></div>`}
+function exListRows(sel){const gs=certGroups(sel.cs);const pick=(S.ctListCert||{})[sel.no]||'';const st=S.ctListSt||'valid';
+  const cOf=new Map(sel.cs.map(c=>[c.no,c]));const gOf=new Map();gs.forEach(g=>g.cs.forEach(c=>gOf.set(c.no,g)));
+  return exempts.filter(e=>cOf.has(e.cert)).filter(e=>!pick||(gOf.get(e.cert)||{}).base===pick).filter(e=>st==='all'||exState(e)==='유효')
+    .map(e=>({e,c:cOf.get(e.cert),g:gOf.get(e.cert)})).sort((a,b)=>String(a.g&&a.g.base).localeCompare(String(b.g&&b.g.base),undefined,{numeric:true})||String(b.e.issued||'').localeCompare(String(a.e.issued||''))||String(a.e.id).localeCompare(String(b.e.id),undefined,{numeric:true}))}
+function exListView(sel){const gs=certGroups(sel.cs).filter(g=>!g.cs.every(c=>c.exemptOnly));const pick=(S.ctListCert||{})[sel.no]||'';const st=S.ctListSt||'valid';
+  const rows=exListRows(sel);const tq=rows.reduce((a,r)=>a+r.e.qty,0),tu=rows.reduce((a,r)=>a+r.e.used,0);
+  const ty=c=>{const t=typeTokOfUi(c.model);return t?`Type ${t}`:c.model};const stCls={'유효':'p-g','만료':'p-n','소진':'p-n','차단':'p-c'};
+  return `<div class="bar" style="gap:8px;flex-wrap:wrap;margin:0 0 8px"><label class="sm">시험용의료기기확인서 <select data-chg="ctListCert" data-s="${esc(sel.no)}" aria-label="확인서 번호"><option value="">전체 확인서 (${gs.length})</option>${gs.map(g=>`<option value="${esc(g.base)}" ${pick===g.base?'selected':''}>${esc(certLabel(g.base))} · ${esc(g.cs[0].item||g.cs[0].model)}</option>`).join('')}</select></label>
+    <label class="sm">상태 <select data-chg="ctListSt" aria-label="상태"><option value="valid" ${st==='valid'?'selected':''}>유효한 것만</option><option value="all" ${st==='all'?'selected':''}>만료·소진 포함 전체</option></select></label>
+    <span class="muted sm">${rows.length}건 · 발급 ${tq.toLocaleString()} · 사용 ${tu.toLocaleString()} · 잔량 ${(tq-tu).toLocaleString()}</span><span class="grow"></span>${rows.length?`<button class="btn sm" data-act="exListXl" data-s="${esc(sel.no)}">엑셀로 받기</button>`:''}</div>
+  ${rows.length?`<div class="tw"><table class="ex-list"><thead><tr><th>확인서 번호</th><th>관리번호 (신청·작성)</th><th>발급번호</th><th>품목</th><th class="num">발급</th><th class="num">사용</th><th class="num">잔량</th><th>발급일</th><th>유효기간</th><th>상태</th></tr></thead><tbody>
+    ${rows.map(({e,c,g})=>{const s2=exState(e);return `<tr${s2!=='유효'?' class="dim"':''}><td class="mono">${esc(certLabel(g?g.base:c.no))}</td><td class="mono" title="${esc(e.id)}">${e.pdfPath?`<button class="lnk mono" data-act="exPdfOpen" data-id="${esc(e.id)}" title="PDF 보기">📄 ${esc(exMgmt(e.id))}</button>`:esc(exMgmt(e.id))}</td><td class="mono">${esc(e.docNo||'—')}</td><td class="sm" title="${esc(c.model)}">${esc(ty(c))}</td><td class="num mono">${e.qty}</td><td class="num mono">${e.used}</td><td class="num mono"><b>${remain(e)}</b></td><td class="mono sm">${esc(e.issued||'—')}</td><td class="mono sm">${esc(e.expiry||'—')} ${s2==='유효'?dBadge(e.expiry):''}</td><td><span class="pill ${stCls[s2]||'p-n'}">${s2}</span></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${pick?`${esc(certLabel(pick))}로 발급된 수입요건면제확인서가 ${st==='valid'?'(유효한 것) ':''}없습니다.`:'수입요건면제확인서가 없습니다.'}${st==='valid'?' <button class="lnk" data-act="ctListAll">만료·소진 포함해서 보기</button>':''}</div>`}`}
 function vCerts(){setTimeout(setupAutoDone,0);
   const Q=String(S.ctQ||'').trim().toUpperCase().replace(/\s+/g,'');const F=S.ctF||'all';const old=!!S.ctOld;
   const N=v=>String(v||'').toUpperCase().replace(/\s+/g,'');
@@ -1925,8 +1942,8 @@ function vCerts(){setTimeout(setupAutoDone,0);
       </tbody></table></div></article>`};
   const detail=sel&&sel.empty?emptyStudyDetail(sel):sel?(setupPending(sel.no)?setupGuide(sel.no,sel.cid):'')+`<div class="cx-dh"><button class="btn sm cx-back" data-act="ctSel" data-s="">← 목록</button><div><h2 class="mono">${esc(sel.no)} ${setupBadges(sel.no,true)}${setupPending(sel.no)&&canEdit(sel.cid)?` <button class="lnk sm" data-act="suDone" data-s="${esc(sel.no)}" title="남은 절차가 이 연구에는 필요 없으면 완료로 표시해 배지를 없앱니다">완료로 표시</button>`:''}</h2><div class="muted sm">${CB(sel.cid,true)} · 시험용의료기기확인서 ${certGroups(sel.cs).length} · 유효 수입요건면제확인서 ${new Set(sel.valid.map(e=>exBase(e.id))).size}${sel.soonC?` · 가장 빠른 종료 ${sel.soonC.end}`:''}</div></div>
 </div>
-    ${exActBar(sel)}${siteBar(sel)}
-    ${(()=>{const gs=certGroups(sel.cs).filter(g=>!siteMode(sel.no)||!S.ctSite||S.ctSite[sel.no]==null||(S.ctSite[sel.no]===''?!g.cs[0].site:g.cs[0].site===S.ctSite[sel.no])).sort((a,b)=>siteMode(sel.no)?String(a.cs[0].site||'~').localeCompare(String(b.cs[0].site||'~'),undefined,{numeric:true})||a.base.localeCompare(b.base):0);const gHit=g=>N(g.base).includes(Q)||N(certLabel(g.base)).includes(Q)||g.cs.some(c=>N(c.model).includes(Q)||N(c.item).includes(Q)||(exOf.get(c.no)||[]).some(e=>N(e.id).includes(Q)||N(e.docNo).includes(Q)));
+    ${exActBar(sel)}${siteBar(sel)}${ctModeBar(sel)}
+    ${S.ctList?exListView(sel):(()=>{const gs=certGroups(sel.cs).filter(g=>!siteMode(sel.no)||!S.ctSite||S.ctSite[sel.no]==null||(S.ctSite[sel.no]===''?!g.cs[0].site:g.cs[0].site===S.ctSite[sel.no])).sort((a,b)=>siteMode(sel.no)?String(a.cs[0].site||'~').localeCompare(String(b.cs[0].site||'~'),undefined,{numeric:true})||a.base.localeCompare(b.base):0);const gHit=g=>N(g.base).includes(Q)||N(certLabel(g.base)).includes(Q)||g.cs.some(c=>N(c.model).includes(Q)||N(c.item).includes(Q)||(exOf.get(c.no)||[]).some(e=>N(e.id).includes(Q)||N(e.docNo).includes(Q)));
       const hitGs=Q&&!N(sel.no).includes(Q)?gs.filter(gHit):gs;const show=S.ctAllG?gs:(hitGs.length?hitGs:gs);
       return (show.length<gs.length?`<p class="note cx-qn">「${esc(S.ctQ)}」와 맞는 확인서 ${show.length}개만 보입니다 · <button class="lnk" data-act="ctAllG">이 연구의 확인서 ${gs.length}개 모두 보기</button></p>`:(S.ctAllG&&hitGs.length<gs.length?`<p class="note cx-qn"><button class="lnk" data-act="ctAllG">「${esc(S.ctQ)}」와 맞는 확인서만 보기</button></p>`:''))+show.map(g=>tracker(g,sel.cid)).join('')})()}${othStudyLink(sel.no)}`:'<div class="empty">조건에 맞는 연구가 없습니다.</div>';
   const tile=(k,l,n,cls)=>`<button class="cx-tile ${cls}${F===k?' on':''}" data-act="ctF" data-v="${F===k?'all':k}"><b>${n}</b><span>${l}</span></button>`;
@@ -2096,7 +2113,7 @@ async function certTracker(no){try{toast('Tracker 엑셀을 만드는 중입니�
     const z2=aoa.length-1;const T2=aoa.length;
     aoa.push([C('Total',TOT),C('',TOT),C('',TOT),...g.cs.map((c,k)=>{const col=E(3+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:rows.reduce((s,r)=>s+(r.by[c.no]||0),0)},TOT)}),...NR.map((d,k)=>{const col=E(3+W+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:0},TOT)}),C('',TOT),C('',TOT),C('',TOT)]);
     mg.push({s:{r:T2,c:0},e:{r:T2,c:2}});
-    aoa.push([C('남은 수량 (발급 TOTAL − 배송 Total)',REM),C('',REM),C('',REM),...g.cs.map((c,k)=>C({f:`${E(2+k)}${T1+1}-${E(3+k)}${T2+1}`,v:xs.reduce((s,x)=>s+(x.by[c.no]||0),0)-rows.reduce((s,r)=>s+(r.by[c.no]||0),0)},REM)),...NR.map(()=>C('',REM)),C('',REM),C('',REM),C('',REM)]);mg.push({s:{r:T2+1,c:0},e:{r:T2+1,c:2}});
+    aoa.push([C('남은 수량 (발급 TOTAL − 배송 Total)',REM),C('',REM),C('',REM),...g.cs.map((c,k)=>C({f:`${E(2+k)}${T1+1}-${E(3+k)}${T2+1}`,v:0},REM)),...NR.map(()=>C('',REM)),C('',REM),C('',REM),C('',REM)]);mg.push({s:{r:T2+1,c:0},e:{r:T2+1,c:2}});
     aoa.push([]);
     // ③ 요건면제확인서별 사용 합계 (②에서 자동 합산)
     const t3=aoa.length;aoa.push([C('요건면제확인서별 사용 · 잔량',{b:true,fill:'1F3864',fc:'FFFFFF',al:'left'}),...Array(2+W).fill(0).map(()=>C('',{fill:'1F3864'}))]);mg.push({s:{r:t3,c:0},e:{r:t3,c:2+W}});
@@ -2199,6 +2216,16 @@ async function openEvidence(i){let ev=[],urls={};
 async function openOcr(i){if(!DB)return toast('예시 데이터에는 읽은 글자가 없습니다');const {data,error}=await sb.storage.from('invoices').download(invDir(i)+'/ocr.txt');
   if(error||!data)return toast('읽은 글자가 없습니다. 다시 판독하면 생깁니다');const t=new TextDecoder('utf-8').decode(await data.arrayBuffer());
   openModal(`<h3>읽은 글자 · <span class="mono">${esc(fmtAwb(i.bl))}</span></h3><p class="note" style="margin:0">문서 인텔리전스가 인보이스에서 읽은 글자 전체입니다(줄 순서 그대로).</p><pre class="ocr-pre">${esc(t)}</pre><div class="bar"><span class="grow"></span><button class="btn pri" data-act="close">닫기</button></div>`,'wide')}
+Object.assign(KITACT,{
+  ctList:d=>{S.ctList=d.v==='1';render()},
+  ctListAll:()=>{S.ctListSt='all';render()},
+  exListXl:async d=>{const sel={no:d.s,cs:certs.filter(c=>c.study===d.s)};const rows=exListRows(sel);if(!rows.length)return toast('받을 목록이 없습니다');
+    try{const X=await loadXLSXStyle();const pick=(S.ctListCert||{})[d.s]||'';
+      const aoa=[['연구번호','시험용의료기기확인서 번호','관리번호 (신청·작성)','발급번호','품목','발급','사용','잔량','발급일','유효기간','상태'],
+        ...rows.map(({e,c,g})=>[d.s,certLabel(g?g.base:c.no),exMgmt(e.id),e.docNo||'',c.model,e.qty,e.used,remain(e),e.issued||'',e.expiry||'',exState(e)])];
+      const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:16},{wch:22},{wch:30},{wch:18},{wch:46},{wch:7},{wch:7},{wch:7},{wch:11},{wch:11},{wch:6}];
+      const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'면제확인서 목록');X.writeFile(wb,`${d.s}${pick?' '+certLabel(pick).replace(/[\\\/?*\[\]:]/g,' '):''} 면제확인서 목록 ${ymd(NOW)}.xlsx`);toast('엑셀을 내려받았습니다')}
+    catch(e){toast('엑셀을 만들지 못했습니다: '+e.message)}}});
 Object.assign(KITACT,{evid:d=>openEvidence(invoices.find(x=>x.id===+d.id)),ocrText:d=>openOcr(invoices.find(x=>x.id===+d.id)),
   evGo:d=>{const b=document.getElementById('evb'+d.n);if(!b)return;const c=b.closest('.ev-pages');if(c&&c.scrollHeight>c.clientHeight+4)c.scrollTo({top:b.getBoundingClientRect().top-c.getBoundingClientRect().top+c.scrollTop-c.clientHeight/3,behavior:'smooth'});b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}});
 
@@ -2323,36 +2350,9 @@ const mtExp=iss=>{if(!iss)return '';const d=new Date(iss+'T00:00:00');d.setFullY
 const tip=t=>`<span class="tip" tabindex="0" role="button" aria-label="${esc(t)}" data-tip="${esc(t)}">?</span>`;
 const certBase=no=>String(no||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
 async function mtImport(){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls';
-  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{toast('엑셀을 읽는 중…');const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});
-    const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});if(!rows.length)return toast('엑셀에 내용이 없습니다');
-    if('신청번호' in rows[0]&&'시험용 확인서 번호' in rows[0]&&'형명' in rows[0]){S.mt=ediCompare(rows,f.name);return openMt()}
-    if(!('작성관리번호' in rows[0]||'인보이스번호' in rows[0]))return toast('mtrade 「신청서목록 › 다운로드」 또는 importEDI 「승인품목현황」 엑셀이 아닙니다');
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{toast('mtrade 엑셀을 읽는 중…');const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});
+    const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});if(!rows.length||!('작성관리번호' in rows[0]||'인보이스번호' in rows[0]))return toast('mtrade 「신청서목록 › 다운로드」 엑셀이 아닙니다');
     S.mt=mtCompare(rows,f.name);openMt()}catch(e){toast('엑셀을 읽지 못했습니다: '+e.message)}};inp.click()}
-// importEDI 「승인품목현황」 엑셀 (JANSSEN): 품목(Type) 한 줄씩 → 발급번호 + 품목으로 대조하고, 없으면 확인서번호 + 품목이 맞는 확인서에 등록
-const ediExp=(iss,end)=>{if(!iss)return '';const d=new Date(iss+'T00:00:00');d.setFullYear(d.getFullYear()+1);const x=ymd(d);const e=String(end||'').slice(0,10);return /^\d{4}-\d\d-\d\d$/.test(e)&&e<x?e:x};
-function ediCompare(rows,fname){
-  const out={file:fname,src:'importEDI',ok:[],fill:[],add:[],qty:[],manual:[],pending:[]};const G=new Map();
-  for(const r of rows){const doc=String(r['발급번호']||'').replace(/\D/g,'');const model=String(r['형명']||'').trim();const inv=String(r['관리번호']||'').trim();if(!inv&&!doc)continue;
-    const k=[doc||r['신청번호'],mkey(model)].join('|');const q=+String(r['수량']||'0').replace(/[^0-9.]/g,'')||0;
-    if(G.has(k)){G.get(k).qty+=q;continue}
-    G.set(k,{inv,doc,model,qty:q,iss:mtDate(r['발급일자']),cno:(String(r['시험용 확인서 번호']||'').match(/\d{2}-\d+/)||[''])[0],sa:String(r['신청번호']||'').trim()})}
-  const used=new Set(exempts.map(e=>String(e.id).toUpperCase()));const cn=c=>(String(c.no).match(/\d{2}-\d+/)||[''])[0];
-  for(const g of G.values()){const t=typeTokOfUi(g.model);const base={...g,key:g.inv,exp:ediExp(g.iss),state:g.doc?'승인':'신청 중',item:g.model,cus:'',exporter:''};
-    if(!g.doc){out.pending.push(base);continue}
-    const mine=exempts.filter(e=>String(e.docNo||'').replace(/\D/g,'')===g.doc);
-    const fam=mine.filter(e=>{const c=certs.find(x=>x.no===e.cert);return c&&mkey(c.model)===mkey(g.model)});
-    if(fam.length){const sum=fam.reduce((a,e)=>a+e.qty,0);const x={...base,fam,sum};if(sum!==g.qty)out.qty.push(x);if(fam.some(e=>!e.issued||!e.expiry))out.fill.push(x);else if(sum===g.qty)out.ok.push(x);continue}
-    const study=g.inv.split('_')[0].toUpperCase();
-    const cs=certs.filter(c=>cn(c)===g.cno&&mkey(c.model)===mkey(g.model));const own=cs.filter(c=>String(c.study).toUpperCase()===study);const pick=own.length?own:cs;
-    if(pick.length!==1){out.manual.push({...base,why:pick.length?`확인서 후보가 여러 개입니다: ${pick.map(c=>certLabel(c.no)).join(', ')}`:`확인서 제 서울 ${g.cno||'?'} 호 · 「${g.model}」를 시스템에서 찾지 못했습니다. 확인서를 먼저 등록하세요`});continue}
-    const c=pick[0];
-    if(mine.length){out.manual.push({...base,why:'같은 발급번호가 다른 품목으로 등록돼 있습니다. 확인서 화면에서 품목을 확인하세요'});continue}
-    if(issueOf(c.study)==='per_ship'){out.manual.push({...base,why:`건별 발급 연구(${c.study})라 할 일의 「면제확인서 등록」에서 B/L과 함께 등록하세요`});continue}
-    if(!canEdit(certCust(c))){out.manual.push({...base,why:'이 고객사를 수정할 권한이 없습니다'});continue}
-    if(avail(c)<g.qty){out.manual.push({...base,why:`확인서에 남은 신청 가능 수량(${avail(c)})보다 발급 수량(${g.qty})이 많습니다`});continue}
-    let id=g.inv+(t?`(${String(t).toLowerCase()})`:'');if(used.has(id.toUpperCase()))id=`${id} #${g.doc.slice(-4)}`;used.add(id.toUpperCase());
-    out.add.push({...base,key:id,exp:ediExp(g.iss,c.end),cert:c})}
-  return out}
 function mtCompare(rows,fname){
   const byDoc=new Map(),byId=new Map(),byPre=new Map();
   for(const e of exempts){const d=String(e.docNo||'').replace(/\D/g,'');if(d){if(!byDoc.has(d))byDoc.set(d,[]);byDoc.get(d).push(e)}
@@ -2380,10 +2380,10 @@ function openMt(){const m=S.mt;if(!m)return;const n=k=>m[k].length;
   const famTxt=x=>x.fam.map(e=>esc(exMgmt(e.id))).join('<br>');
   const sec=(t,help,body)=>`<h4 class="dt-h">${t} ${tip(help)}</h4>${body}`;
   const tbl=(head,rows)=>`<div class="tw"><table class="mt-t"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  openModal(`<h3>${m.src||'mtrade'} 엑셀 대조 <span class="muted sm">${esc(m.file)}</span></h3>
+  openModal(`<h3>mtrade 엑셀 대조 <span class="muted sm">${esc(m.file)}</span></h3>
   <div class="mt-sum"><span><b>${n('ok')}</b>일치</span><span class="a"><b>${n('fill')}</b>번호·날짜 채움</span><span class="a"><b>${n('add')}</b>새로 등록</span><span class="w"><b>${n('qty')}</b>수량 다름</span><span class="w"><b>${n('manual')}</b>직접 확인</span><span><b>${n('pending')}</b>신청 중</span></div>
   ${n('fill')?sec('번호·날짜 채움','시스템에 있는 면제확인서 중 요건승인번호·발급일·유효기간이 비어 있는 것을 mtrade 값으로 채웁니다. 이미 있는 값은 바꾸지 않습니다.',tbl(['','시스템 관리번호','요건승인번호','발급일','유효기간'],m.fill.map((x,k)=>`<tr><td><input type="checkbox" class="mt-f" data-k="${k}" checked></td><td class="mono sm">${famTxt(x)}</td><td class="mono">${x.doc}</td><td class="mono">${x.iss}</td><td class="mono">${x.exp}</td></tr>`))):''}
-  ${n('add')?sec('새로 등록',m.src?'importEDI에서 승인됐지만 시스템에 없는 면제확인서입니다. 확인서번호와 품목(Type)이 맞는 확인서로 등록하고, 유효기간은 발급일부터 1년(확인서 사용기간이 더 빠르면 그날)으로 넣습니다.':'mtrade에서 승인됐지만 시스템에 없는 면제확인서입니다. 같은 관리번호를 쓰는 확인서(모델 하나)로 등록하고, 유효기간은 발급일부터 1년으로 넣습니다.',tbl(['','관리번호','확인서 · 모델','수량','요건승인번호','발급일 ~ 유효기간'],m.add.map((x,k)=>`<tr><td><input type="checkbox" class="mt-a" data-k="${k}" checked></td><td class="mono sm">${esc(x.key)}</td><td class="sm">${esc(certLabel(x.cert.no))}<div class="muted">${esc(x.cert.study)} · ${esc(x.cert.model)}</div></td><td class="num mono">${x.qty}</td><td class="mono">${x.doc}</td><td class="mono sm">${x.iss} ~ ${x.exp}</td></tr>`))):''}
+  ${n('add')?sec('새로 등록','mtrade에서 승인됐지만 시스템에 없는 면제확인서입니다. 같은 관리번호를 쓰는 확인서(모델 하나)로 등록하고, 유효기간은 발급일부터 1년으로 넣습니다.',tbl(['','관리번호','확인서 · 모델','수량','요건승인번호','발급일 ~ 유효기간'],m.add.map((x,k)=>`<tr><td><input type="checkbox" class="mt-a" data-k="${k}" checked></td><td class="mono sm">${esc(x.key)}</td><td class="sm">${esc(certLabel(x.cert.no))}<div class="muted">${esc(x.cert.study)} · ${esc(x.cert.model)}</div></td><td class="num mono">${x.qty}</td><td class="mono">${x.doc}</td><td class="mono sm">${x.iss} ~ ${x.exp}</td></tr>`))):''}
   ${n('qty')?sec('수량 다름','mtrade 총수량과 시스템 발급 수량이 다른 건입니다. 자동으로 고치지 않으니 트래커·면제확인서 PDF로 확인해 주세요.',tbl(['관리번호','요건승인번호','mtrade 총수량','시스템 수량'],m.qty.map(x=>`<tr><td class="mono sm">${famTxt(x)}</td><td class="mono">${x.doc}</td><td class="num mono">${x.qty}</td><td class="num mono">${x.sum}</td></tr>`))):''}
   ${n('manual')?sec('직접 확인','자동으로 등록할 수 없는 건입니다. 이유를 보고 확인서 화면의 「수입요건면제확인서 신청 등록」이나 할 일에서 등록하세요.',tbl(['관리번호','요건승인번호','수량','이유'],m.manual.map(x=>`<tr><td class="mono sm">${esc(x.inv)}</td><td class="mono">${x.doc}</td><td class="num mono">${x.qty}</td><td class="sm">${esc(x.why)}</td></tr>`))):''}
   ${n('pending')?`<details class="mt-pend"><summary>신청 중 ${n('pending')}건 (접수통보·신규저장·전송준비 — 아직 발급번호 없음)</summary>${tbl(['관리번호','문서상태','수량','품명'],m.pending.map(x=>`<tr><td class="mono sm">${esc(x.inv)}</td><td>${esc(x.state)}</td><td class="num mono">${x.qty}</td><td class="sm">${esc(x.item)}</td></tr>`))}</details>`:''}
@@ -2393,7 +2393,7 @@ function mtApply(){const m=S.mt;if(!m)return;const ck=c=>[...document.querySelec
   const ops=[...ck('.mt-f').map(k=>{const x=m.fill[k];return {op:'fill',ids:x.fam.map(e=>e.id),doc_no:x.doc,issued:x.iss,expiry:x.exp}}),
     ...ck('.mt-a').map(k=>{const x=m.add[k];return {op:'new',id:x.key,cert_no:x.cert.no,qty:x.qty,doc_no:x.doc,issued:x.iss,expiry:x.exp}})];
   if(!ops.length){const er=document.getElementById('mtErr');er.textContent='반영할 건을 골라 주세요';er.hidden=false;return}
-  dbRun(async()=>{const r=await q(sb.rpc('apply_mtrade',{p_rows:ops}));closeModal();const sn=m.src||'mtrade';S.mt=null;toast(`${sn} 반영: 번호·날짜 채움 ${r.filled}건, 새로 등록 ${r.added}건`)})}
+  dbRun(async()=>{const r=await q(sb.rpc('apply_mtrade',{p_rows:ops}));closeModal();S.mt=null;toast(`mtrade 반영: 번호·날짜 채움 ${r.filled}건, 새로 등록 ${r.added}건`)})}
 
 /* ---------- 수입요건면제확인서 PDF 등록 (요건 전달 메일에 자동 첨부) ---------- */
 // 시험용의료기기확인서 번호 표기: 「서울 23-138 (type 2i)」 → 「제 서울 23-138 호 (type 2i)」 (저장값은 그대로)
