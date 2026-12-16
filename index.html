@@ -2096,7 +2096,7 @@ async function certTracker(no){try{toast('Tracker 엑셀을 만드는 중입니�
     const z2=aoa.length-1;const T2=aoa.length;
     aoa.push([C('Total',TOT),C('',TOT),C('',TOT),...g.cs.map((c,k)=>{const col=E(3+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:rows.reduce((s,r)=>s+(r.by[c.no]||0),0)},TOT)}),...NR.map((d,k)=>{const col=E(3+W+k);return C({f:`SUM(${col}${a2+1}:${col}${z2+1})`,v:0},TOT)}),C('',TOT),C('',TOT),C('',TOT)]);
     mg.push({s:{r:T2,c:0},e:{r:T2,c:2}});
-    aoa.push([C('남은 수량 (발급 TOTAL − 배송 Total)',REM),C('',REM),C('',REM),...g.cs.map((c,k)=>C({f:`${E(2+k)}${T1+1}-${E(3+k)}${T2+1}`,v:0},REM)),...NR.map(()=>C('',REM)),C('',REM),C('',REM),C('',REM)]);mg.push({s:{r:T2+1,c:0},e:{r:T2+1,c:2}});
+    aoa.push([C('남은 수량 (발급 TOTAL − 배송 Total)',REM),C('',REM),C('',REM),...g.cs.map((c,k)=>C({f:`${E(2+k)}${T1+1}-${E(3+k)}${T2+1}`,v:xs.reduce((s,x)=>s+(x.by[c.no]||0),0)-rows.reduce((s,r)=>s+(r.by[c.no]||0),0)},REM)),...NR.map(()=>C('',REM)),C('',REM),C('',REM),C('',REM)]);mg.push({s:{r:T2+1,c:0},e:{r:T2+1,c:2}});
     aoa.push([]);
     // ③ 요건면제확인서별 사용 합계 (②에서 자동 합산)
     const t3=aoa.length;aoa.push([C('요건면제확인서별 사용 · 잔량',{b:true,fill:'1F3864',fc:'FFFFFF',al:'left'}),...Array(2+W).fill(0).map(()=>C('',{fill:'1F3864'}))]);mg.push({s:{r:t3,c:0},e:{r:t3,c:2+W}});
@@ -2323,9 +2323,36 @@ const mtExp=iss=>{if(!iss)return '';const d=new Date(iss+'T00:00:00');d.setFullY
 const tip=t=>`<span class="tip" tabindex="0" role="button" aria-label="${esc(t)}" data-tip="${esc(t)}">?</span>`;
 const certBase=no=>String(no||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
 async function mtImport(){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls';
-  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{toast('mtrade 엑셀을 읽는 중…');const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});
-    const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});if(!rows.length||!('작성관리번호' in rows[0]||'인보이스번호' in rows[0]))return toast('mtrade 「신청서목록 › 다운로드」 엑셀이 아닙니다');
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{toast('엑셀을 읽는 중…');const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});
+    const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});if(!rows.length)return toast('엑셀에 내용이 없습니다');
+    if('신청번호' in rows[0]&&'시험용 확인서 번호' in rows[0]&&'형명' in rows[0]){S.mt=ediCompare(rows,f.name);return openMt()}
+    if(!('작성관리번호' in rows[0]||'인보이스번호' in rows[0]))return toast('mtrade 「신청서목록 › 다운로드」 또는 importEDI 「승인품목현황」 엑셀이 아닙니다');
     S.mt=mtCompare(rows,f.name);openMt()}catch(e){toast('엑셀을 읽지 못했습니다: '+e.message)}};inp.click()}
+// importEDI 「승인품목현황」 엑셀 (JANSSEN): 품목(Type) 한 줄씩 → 발급번호 + 품목으로 대조하고, 없으면 확인서번호 + 품목이 맞는 확인서에 등록
+const ediExp=(iss,end)=>{if(!iss)return '';const d=new Date(iss+'T00:00:00');d.setFullYear(d.getFullYear()+1);const x=ymd(d);const e=String(end||'').slice(0,10);return /^\d{4}-\d\d-\d\d$/.test(e)&&e<x?e:x};
+function ediCompare(rows,fname){
+  const out={file:fname,src:'importEDI',ok:[],fill:[],add:[],qty:[],manual:[],pending:[]};const G=new Map();
+  for(const r of rows){const doc=String(r['발급번호']||'').replace(/\D/g,'');const model=String(r['형명']||'').trim();const inv=String(r['관리번호']||'').trim();if(!inv&&!doc)continue;
+    const k=[doc||r['신청번호'],mkey(model)].join('|');const q=+String(r['수량']||'0').replace(/[^0-9.]/g,'')||0;
+    if(G.has(k)){G.get(k).qty+=q;continue}
+    G.set(k,{inv,doc,model,qty:q,iss:mtDate(r['발급일자']),cno:(String(r['시험용 확인서 번호']||'').match(/\d{2}-\d+/)||[''])[0],sa:String(r['신청번호']||'').trim()})}
+  const used=new Set(exempts.map(e=>String(e.id).toUpperCase()));const cn=c=>(String(c.no).match(/\d{2}-\d+/)||[''])[0];
+  for(const g of G.values()){const t=typeTokOfUi(g.model);const base={...g,key:g.inv,exp:ediExp(g.iss),state:g.doc?'승인':'신청 중',item:g.model,cus:'',exporter:''};
+    if(!g.doc){out.pending.push(base);continue}
+    const mine=exempts.filter(e=>String(e.docNo||'').replace(/\D/g,'')===g.doc);
+    const fam=mine.filter(e=>{const c=certs.find(x=>x.no===e.cert);return c&&mkey(c.model)===mkey(g.model)});
+    if(fam.length){const sum=fam.reduce((a,e)=>a+e.qty,0);const x={...base,fam,sum};if(sum!==g.qty)out.qty.push(x);if(fam.some(e=>!e.issued||!e.expiry))out.fill.push(x);else if(sum===g.qty)out.ok.push(x);continue}
+    const study=g.inv.split('_')[0].toUpperCase();
+    const cs=certs.filter(c=>cn(c)===g.cno&&mkey(c.model)===mkey(g.model));const own=cs.filter(c=>String(c.study).toUpperCase()===study);const pick=own.length?own:cs;
+    if(pick.length!==1){out.manual.push({...base,why:pick.length?`확인서 후보가 여러 개입니다: ${pick.map(c=>certLabel(c.no)).join(', ')}`:`확인서 제 서울 ${g.cno||'?'} 호 · 「${g.model}」를 시스템에서 찾지 못했습니다. 확인서를 먼저 등록하세요`});continue}
+    const c=pick[0];
+    if(mine.length){out.manual.push({...base,why:'같은 발급번호가 다른 품목으로 등록돼 있습니다. 확인서 화면에서 품목을 확인하세요'});continue}
+    if(issueOf(c.study)==='per_ship'){out.manual.push({...base,why:`건별 발급 연구(${c.study})라 할 일의 「면제확인서 등록」에서 B/L과 함께 등록하세요`});continue}
+    if(!canEdit(certCust(c))){out.manual.push({...base,why:'이 고객사를 수정할 권한이 없습니다'});continue}
+    if(avail(c)<g.qty){out.manual.push({...base,why:`확인서에 남은 신청 가능 수량(${avail(c)})보다 발급 수량(${g.qty})이 많습니다`});continue}
+    let id=g.inv+(t?`(${String(t).toLowerCase()})`:'');if(used.has(id.toUpperCase()))id=`${id} #${g.doc.slice(-4)}`;used.add(id.toUpperCase());
+    out.add.push({...base,key:id,exp:ediExp(g.iss,c.end),cert:c})}
+  return out}
 function mtCompare(rows,fname){
   const byDoc=new Map(),byId=new Map(),byPre=new Map();
   for(const e of exempts){const d=String(e.docNo||'').replace(/\D/g,'');if(d){if(!byDoc.has(d))byDoc.set(d,[]);byDoc.get(d).push(e)}
@@ -2353,10 +2380,10 @@ function openMt(){const m=S.mt;if(!m)return;const n=k=>m[k].length;
   const famTxt=x=>x.fam.map(e=>esc(exMgmt(e.id))).join('<br>');
   const sec=(t,help,body)=>`<h4 class="dt-h">${t} ${tip(help)}</h4>${body}`;
   const tbl=(head,rows)=>`<div class="tw"><table class="mt-t"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  openModal(`<h3>mtrade 엑셀 대조 <span class="muted sm">${esc(m.file)}</span></h3>
+  openModal(`<h3>${m.src||'mtrade'} 엑셀 대조 <span class="muted sm">${esc(m.file)}</span></h3>
   <div class="mt-sum"><span><b>${n('ok')}</b>일치</span><span class="a"><b>${n('fill')}</b>번호·날짜 채움</span><span class="a"><b>${n('add')}</b>새로 등록</span><span class="w"><b>${n('qty')}</b>수량 다름</span><span class="w"><b>${n('manual')}</b>직접 확인</span><span><b>${n('pending')}</b>신청 중</span></div>
   ${n('fill')?sec('번호·날짜 채움','시스템에 있는 면제확인서 중 요건승인번호·발급일·유효기간이 비어 있는 것을 mtrade 값으로 채웁니다. 이미 있는 값은 바꾸지 않습니다.',tbl(['','시스템 관리번호','요건승인번호','발급일','유효기간'],m.fill.map((x,k)=>`<tr><td><input type="checkbox" class="mt-f" data-k="${k}" checked></td><td class="mono sm">${famTxt(x)}</td><td class="mono">${x.doc}</td><td class="mono">${x.iss}</td><td class="mono">${x.exp}</td></tr>`))):''}
-  ${n('add')?sec('새로 등록','mtrade에서 승인됐지만 시스템에 없는 면제확인서입니다. 같은 관리번호를 쓰는 확인서(모델 하나)로 등록하고, 유효기간은 발급일부터 1년으로 넣습니다.',tbl(['','관리번호','확인서 · 모델','수량','요건승인번호','발급일 ~ 유효기간'],m.add.map((x,k)=>`<tr><td><input type="checkbox" class="mt-a" data-k="${k}" checked></td><td class="mono sm">${esc(x.key)}</td><td class="sm">${esc(certLabel(x.cert.no))}<div class="muted">${esc(x.cert.study)} · ${esc(x.cert.model)}</div></td><td class="num mono">${x.qty}</td><td class="mono">${x.doc}</td><td class="mono sm">${x.iss} ~ ${x.exp}</td></tr>`))):''}
+  ${n('add')?sec('새로 등록',m.src?'importEDI에서 승인됐지만 시스템에 없는 면제확인서입니다. 확인서번호와 품목(Type)이 맞는 확인서로 등록하고, 유효기간은 발급일부터 1년(확인서 사용기간이 더 빠르면 그날)으로 넣습니다.':'mtrade에서 승인됐지만 시스템에 없는 면제확인서입니다. 같은 관리번호를 쓰는 확인서(모델 하나)로 등록하고, 유효기간은 발급일부터 1년으로 넣습니다.',tbl(['','관리번호','확인서 · 모델','수량','요건승인번호','발급일 ~ 유효기간'],m.add.map((x,k)=>`<tr><td><input type="checkbox" class="mt-a" data-k="${k}" checked></td><td class="mono sm">${esc(x.key)}</td><td class="sm">${esc(certLabel(x.cert.no))}<div class="muted">${esc(x.cert.study)} · ${esc(x.cert.model)}</div></td><td class="num mono">${x.qty}</td><td class="mono">${x.doc}</td><td class="mono sm">${x.iss} ~ ${x.exp}</td></tr>`))):''}
   ${n('qty')?sec('수량 다름','mtrade 총수량과 시스템 발급 수량이 다른 건입니다. 자동으로 고치지 않으니 트래커·면제확인서 PDF로 확인해 주세요.',tbl(['관리번호','요건승인번호','mtrade 총수량','시스템 수량'],m.qty.map(x=>`<tr><td class="mono sm">${famTxt(x)}</td><td class="mono">${x.doc}</td><td class="num mono">${x.qty}</td><td class="num mono">${x.sum}</td></tr>`))):''}
   ${n('manual')?sec('직접 확인','자동으로 등록할 수 없는 건입니다. 이유를 보고 확인서 화면의 「수입요건면제확인서 신청 등록」이나 할 일에서 등록하세요.',tbl(['관리번호','요건승인번호','수량','이유'],m.manual.map(x=>`<tr><td class="mono sm">${esc(x.inv)}</td><td class="mono">${x.doc}</td><td class="num mono">${x.qty}</td><td class="sm">${esc(x.why)}</td></tr>`))):''}
   ${n('pending')?`<details class="mt-pend"><summary>신청 중 ${n('pending')}건 (접수통보·신규저장·전송준비 — 아직 발급번호 없음)</summary>${tbl(['관리번호','문서상태','수량','품명'],m.pending.map(x=>`<tr><td class="mono sm">${esc(x.inv)}</td><td>${esc(x.state)}</td><td class="num mono">${x.qty}</td><td class="sm">${esc(x.item)}</td></tr>`))}</details>`:''}
@@ -2366,7 +2393,7 @@ function mtApply(){const m=S.mt;if(!m)return;const ck=c=>[...document.querySelec
   const ops=[...ck('.mt-f').map(k=>{const x=m.fill[k];return {op:'fill',ids:x.fam.map(e=>e.id),doc_no:x.doc,issued:x.iss,expiry:x.exp}}),
     ...ck('.mt-a').map(k=>{const x=m.add[k];return {op:'new',id:x.key,cert_no:x.cert.no,qty:x.qty,doc_no:x.doc,issued:x.iss,expiry:x.exp}})];
   if(!ops.length){const er=document.getElementById('mtErr');er.textContent='반영할 건을 골라 주세요';er.hidden=false;return}
-  dbRun(async()=>{const r=await q(sb.rpc('apply_mtrade',{p_rows:ops}));closeModal();S.mt=null;toast(`mtrade 반영: 번호·날짜 채움 ${r.filled}건, 새로 등록 ${r.added}건`)})}
+  dbRun(async()=>{const r=await q(sb.rpc('apply_mtrade',{p_rows:ops}));closeModal();const sn=m.src||'mtrade';S.mt=null;toast(`${sn} 반영: 번호·날짜 채움 ${r.filled}건, 새로 등록 ${r.added}건`)})}
 
 /* ---------- 수입요건면제확인서 PDF 등록 (요건 전달 메일에 자동 첨부) ---------- */
 // 시험용의료기기확인서 번호 표기: 「서울 23-138 (type 2i)」 → 「제 서울 23-138 호 (type 2i)」 (저장값은 그대로)
