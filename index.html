@@ -1863,13 +1863,13 @@ function exListRows(sel){const gs=certGroups(sel.cs);const pick=(S.ctListCert||{
   return exempts.filter(e=>cOf.has(e.cert)).filter(e=>!pick||(gOf.get(e.cert)||{}).base===pick).filter(e=>st==='all'||exState(e)==='유효')
     .map(e=>({e,c:cOf.get(e.cert),g:gOf.get(e.cert)})).sort((a,b)=>String(a.g&&a.g.base).localeCompare(String(b.g&&b.g.base),undefined,{numeric:true})||String(b.e.issued||'').localeCompare(String(a.e.issued||''))||String(a.e.id).localeCompare(String(b.e.id),undefined,{numeric:true}))}
 function exListView(sel){const gs=certGroups(sel.cs).filter(g=>!g.cs.every(c=>c.exemptOnly));const pick=(S.ctListCert||{})[sel.no]||'';const st=S.ctListSt||'valid';
-  const rows=exListRows(sel);const tq=rows.reduce((a,r)=>a+r.e.qty,0),tu=rows.reduce((a,r)=>a+r.e.used,0);
+  const rows=exListRows(sel);const sel0=S.exSel||new Set();const nSel=rows.filter(r=>sel0.has(r.e.id)).length;const tq=rows.reduce((a,r)=>a+r.e.qty,0),tu=rows.reduce((a,r)=>a+r.e.used,0);
   const ty=c=>{const t=typeTokOfUi(c.model);return t?`Type ${t}`:c.model};const stCls={'유효':'p-g','만료':'p-n','소진':'p-n','차단':'p-c'};
   return `<div class="bar" style="gap:8px;flex-wrap:wrap;margin:0 0 8px"><label class="sm">시험용의료기기확인서 <select data-chg="ctListCert" data-s="${esc(sel.no)}" aria-label="확인서 번호"><option value="">전체 확인서 (${gs.length})</option>${gs.map(g=>`<option value="${esc(g.base)}" ${pick===g.base?'selected':''}>${esc(certLabel(g.base))} · ${esc(g.cs[0].item||g.cs[0].model)}</option>`).join('')}</select></label>
     <label class="sm">상태 <select data-chg="ctListSt" aria-label="상태"><option value="valid" ${st==='valid'?'selected':''}>유효한 것만</option><option value="all" ${st==='all'?'selected':''}>만료·소진 포함 전체</option></select></label>
-    <span class="muted sm">${rows.length}건 · 발급 ${tq.toLocaleString()} · 사용 ${tu.toLocaleString()} · 잔량 ${(tq-tu).toLocaleString()}</span><span class="grow"></span>${rows.length?`<button class="btn sm" data-act="exListXl" data-s="${esc(sel.no)}">엑셀로 받기</button>`:''}</div>
-  ${rows.length?`<div class="tw"><table class="ex-list"><thead><tr><th>확인서 번호</th><th>관리번호 (신청·작성)</th><th>발급번호</th><th>품목</th><th class="num">발급</th><th class="num">사용</th><th class="num">잔량</th><th>발급일</th><th>유효기간</th><th>상태</th></tr></thead><tbody>
-    ${rows.map(({e,c,g})=>{const s2=exState(e);return `<tr${s2!=='유효'?' class="dim"':''}><td class="mono">${esc(certLabel(g?g.base:c.no))}</td><td class="mono" title="${esc(e.id)}">${e.pdfPath?`<button class="lnk mono" data-act="exPdfOpen" data-id="${esc(e.id)}" title="PDF 보기">📄 ${esc(exMgmt(e.id))}</button>`:esc(exMgmt(e.id))}</td><td class="mono">${esc(e.docNo||'—')}</td><td class="sm" title="${esc(c.model)}">${esc(ty(c))}</td><td class="num mono">${e.qty}</td><td class="num mono">${e.used}</td><td class="num mono"><b>${remain(e)}</b></td><td class="mono sm">${esc(e.issued||'—')}</td><td class="mono sm">${esc(e.expiry||'—')} ${s2==='유효'?dBadge(e.expiry):''}</td><td><span class="pill ${stCls[s2]||'p-n'}">${s2}</span></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${pick?`${esc(certLabel(pick))}로 발급된 수입요건면제확인서가 ${st==='valid'?'(유효한 것) ':''}없습니다.`:'수입요건면제확인서가 없습니다.'}${st==='valid'?' <button class="lnk" data-act="ctListAll">만료·소진 포함해서 보기</button>':''}</div>`}`}
+    <span class="muted sm">${rows.length}건 · 발급 ${tq.toLocaleString()} · 사용 ${tu.toLocaleString()} · 잔량 ${(tq-tu).toLocaleString()}</span><span class="grow"></span>${rows.length?`<button class="btn sm pri" id="exSelBtn" data-act="exListXl" data-s="${esc(sel.no)}" data-m="sel" ${nSel?'':'hidden'}>선택한 <b id="exSelN">${nSel}</b>건 받기</button><button class="btn sm" data-act="exListXl" data-s="${esc(sel.no)}" title="지금 보이는 목록(고른 확인서·상태) 그대로">이 목록 받기</button>`:''}<button class="btn sm" data-act="exListXl" data-m="all" title="보고 있는 고객사의 모든 연구 · 확인서별 수입요건면제확인서 전체 (상태 칸 기준)">전체 연구 받기</button></div>
+  ${rows.length?`<div class="tw"><table class="ex-list"><thead><tr><th style="width:28px"><input type="checkbox" id="exSelAll" ${rows.length&&rows.every(r=>sel0.has(r.e.id))?'checked':''} onchange="exSelAll(this.checked)" aria-label="모두 선택"></th><th>확인서 번호</th><th>관리번호 (신청·작성)</th><th>발급번호</th><th>품목</th><th class="num">발급</th><th class="num">사용</th><th class="num">잔량</th><th>발급일</th><th>유효기간</th><th>상태</th></tr></thead><tbody>
+    ${rows.map(({e,c,g})=>{const s2=exState(e);return `<tr${s2!=='유효'?' class="dim"':''}><td><input type="checkbox" class="ex-ck" data-id="${esc(e.id)}" ${sel0.has(e.id)?'checked':''} onchange="exSelCk(this)" aria-label="선택"></td><td class="mono">${esc(certLabel(g?g.base:c.no))}</td><td class="mono" title="${esc(e.id)}">${e.pdfPath?`<button class="lnk mono" data-act="exPdfOpen" data-id="${esc(e.id)}" title="PDF 보기">📄 ${esc(exMgmt(e.id))}</button>`:esc(exMgmt(e.id))}</td><td class="mono">${esc(e.docNo||'—')}</td><td class="sm" title="${esc(c.model)}">${esc(ty(c))}</td><td class="num mono">${e.qty}</td><td class="num mono">${e.used}</td><td class="num mono"><b>${remain(e)}</b></td><td class="mono sm">${esc(e.issued||'—')}</td><td class="mono sm">${esc(e.expiry||'—')} ${s2==='유효'?dBadge(e.expiry):''}</td><td><span class="pill ${stCls[s2]||'p-n'}">${s2}</span></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${pick?`${esc(certLabel(pick))}로 발급된 수입요건면제확인서가 ${st==='valid'?'(유효한 것) ':''}없습니다.`:'수입요건면제확인서가 없습니다.'}${st==='valid'?' <button class="lnk" data-act="ctListAll">만료·소진 포함해서 보기</button>':''}</div>`}`}
 function vCerts(){setTimeout(setupAutoDone,0);
   const Q=String(S.ctQ||'').trim().toUpperCase().replace(/\s+/g,'');const F=S.ctF||'all';const old=!!S.ctOld;
   const N=v=>String(v||'').toUpperCase().replace(/\s+/g,'');
@@ -2219,13 +2219,34 @@ async function openOcr(i){if(!DB)return toast('예시 데이터에는 읽은 글
 Object.assign(KITACT,{
   ctList:d=>{S.ctList=d.v==='1';render()},
   ctListAll:()=>{S.ctListSt='all';render()},
-  exListXl:async d=>{const sel={no:d.s,cs:certs.filter(c=>c.study===d.s)};const rows=exListRows(sel);if(!rows.length)return toast('받을 목록이 없습니다');
-    try{const X=await loadXLSXStyle();const pick=(S.ctListCert||{})[d.s]||'';
-      const aoa=[['연구번호','시험용의료기기확인서 번호','관리번호 (신청·작성)','발급번호','품목','발급','사용','잔량','발급일','유효기간','상태'],
-        ...rows.map(({e,c,g})=>[d.s,certLabel(g?g.base:c.no),exMgmt(e.id),e.docNo||'',c.model,e.qty,e.used,remain(e),e.issued||'',e.expiry||'',exState(e)])];
-      const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:16},{wch:22},{wch:30},{wch:18},{wch:46},{wch:7},{wch:7},{wch:7},{wch:11},{wch:11},{wch:6}];
-      const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'면제확인서 목록');X.writeFile(wb,`${d.s}${pick?' '+certLabel(pick).replace(/[\\\/?*\[\]:]/g,' '):''} 면제확인서 목록 ${ymd(NOW)}.xlsx`);toast('엑셀을 내려받았습니다')}
-    catch(e){toast('엑셀을 만들지 못했습니다: '+e.message)}}});
+  exListXl:async d=>{let rows,name;
+    if(d.m==='all'){const st=S.ctListSt||'valid';const byS=new Map();certs.filter(c=>inScope(certCust(c))&&!c.exemptOnly).forEach(c=>{const k=c.study||'';if(!byS.has(k))byS.set(k,[]);byS.get(k).push(c)});
+      rows=[];[...byS.keys()].sort().forEach(no=>{const cs=byS.get(no);const gOf=new Map();certGroups(cs).forEach(g=>g.cs.forEach(c=>gOf.set(c.no,g)));const cOf=new Map(cs.map(c=>[c.no,c]));
+        exempts.filter(e=>cOf.has(e.cert)&&(st==='all'||exState(e)==='유효')).map(e=>({e,c:cOf.get(e.cert),g:gOf.get(e.cert),study:no}))
+          .sort((x,y)=>String(x.g&&x.g.base).localeCompare(String(y.g&&y.g.base),undefined,{numeric:true})||String(y.e.issued||'').localeCompare(String(x.e.issued||''))).forEach(r=>rows.push(r))});
+      name=`${S.cust?((cust(S.cust)||{}).short||S.cust)+' ':''}전체 수입요건면제확인서 목록${st==='all'?'':' (유효)'}`}
+    else{const sel={no:d.s,cs:certs.filter(c=>c.study===d.s)};rows=exListRows(sel).map(r=>({...r,study:d.s}));const pick=(S.ctListCert||{})[d.s]||'';
+      if(d.m==='sel'){const ss=S.exSel||new Set();rows=rows.filter(r=>ss.has(r.e.id))}
+      name=`${d.s}${pick?' '+certLabel(pick):''} 면제확인서 목록${d.m==='sel'?' (선택 '+rows.length+'건)':''}`}
+    if(!rows.length)return toast('받을 목록이 없습니다');
+    try{await exListWrite(rows,name);toast(`${rows.length}건을 엑셀로 내려받았습니다`)}catch(e){toast('엑셀을 만들지 못했습니다: '+e.message)}}});
+window.exSelCk=el=>{S.exSel=S.exSel||new Set();el.checked?S.exSel.add(el.dataset.id):S.exSel.delete(el.dataset.id);exSelSync()};
+window.exSelAll=on=>{S.exSel=S.exSel||new Set();document.querySelectorAll('.ex-ck').forEach(c=>{c.checked=on;on?S.exSel.add(c.dataset.id):S.exSel.delete(c.dataset.id)});exSelSync()};
+function exSelSync(){const cs=[...document.querySelectorAll('.ex-ck')];const n=cs.filter(c=>c.checked).length;const b=document.getElementById('exSelBtn');if(b){b.hidden=!n;document.getElementById('exSelN').textContent=n}const a=document.getElementById('exSelAll');if(a)a.checked=cs.length>0&&cs.every(c=>c.checked)}
+// 면제확인서 목록 엑셀: 시트 1 목록 · 시트 2 확인서별 요약
+async function exListWrite(rows,name){const X=await loadXLSXStyle();const F='맑은 고딕',bd={style:'thin',color:{rgb:'BFC5CF'}},B={top:bd,bottom:bd,left:bd,right:bd};
+  const sty=(o={})=>({font:{name:F,sz:10,bold:!!o.b,color:{rgb:o.fc||'1F2937'}},alignment:{horizontal:o.al||'center',vertical:'center'},border:B,...(o.fill?{fill:{patternType:'solid',fgColor:{rgb:o.fill}}}:{}),...(o.nf?{numFmt:o.nf}:{})});
+  const C=(v,o={})=>({v:v==null?'':v,t:typeof v==='number'?'n':'s',s:sty(o)});const HD={b:true,fill:'D9E1F2'};
+  const hd=['고객사','연구번호','시험용의료기기확인서 번호','확인서 사용기간','품목','관리번호 (신청·작성)','발급번호','발급','사용','잔량','발급일','유효기간','상태'];
+  const aoa=[hd.map(h=>C(h,HD)),...rows.map(({e,c,g,study})=>{const s2=exState(e);const dim=s2!=='유효'?{fc:'8A8F98'}:{};return [C((cust(certCust(c))||{}).short||certCust(c),dim),C(study||c.study,dim),C(certLabel(g?g.base:c.no),dim),C(c.end||'',dim),C(c.model,{...dim,al:'left'}),C(exMgmt(e.id),{...dim,al:'left'}),C(e.docNo||'',dim),C(e.qty,{...dim,nf:'#,##0'}),C(e.used,{...dim,nf:'#,##0'}),C(remain(e),{...dim,b:s2==='유효',nf:'#,##0'}),C(e.issued||'',dim),C(e.expiry||'',dim),C(s2,s2==='유효'?{fc:'166534'}:dim)]})];
+  const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:18},{wch:24},{wch:12},{wch:44},{wch:32},{wch:18},{wch:7},{wch:7},{wch:7},{wch:11},{wch:11},{wch:6}];ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:hd.length-1}})};ws['!freeze']={xSplit:0,ySplit:1};
+  // 요약: 확인서(모델)마다 승인수량 · 면제 발급 합계 · 사용 · 유효 잔량
+  const sm=new Map();rows.forEach(({e,c,g,study})=>{const k=c.no;if(!sm.has(k))sm.set(k,{study:study||c.study,cert:certLabel(g?g.base:c.no),model:c.model,end:c.end||'',appr:c.qty,n:0,q:0,u:0,vr:0,vn:0});const r=sm.get(k);r.n++;r.q+=e.qty;r.u+=e.used;if(exState(e)==='유효'){r.vr+=remain(e);r.vn++}});
+  const hd2=['연구번호','시험용의료기기확인서 번호','품목','사용기간','승인수량','면제확인서 수','면제 발급 합계','사용 합계','유효 면제 수','유효 잔량'];
+  const aoa2=[hd2.map(h=>C(h,HD)),...[...sm.values()].map(r=>[C(r.study),C(r.cert),C(r.model,{al:'left'}),C(r.end),C(r.appr,{nf:'#,##0'}),C(r.n),C(r.q,{nf:'#,##0'}),C(r.u,{nf:'#,##0'}),C(r.vn),C(r.vr,{b:true,nf:'#,##0'})])];
+  const ws2=X.utils.aoa_to_sheet(aoa2);ws2['!cols']=[{wch:18},{wch:24},{wch:44},{wch:12},{wch:9},{wch:12},{wch:13},{wch:10},{wch:11},{wch:10}];ws2['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:aoa2.length-1,c:hd2.length-1}})};
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'면제확인서 목록');X.utils.book_append_sheet(wb,ws2,'확인서별 요약');
+  X.writeFile(wb,`${name.replace(/[\\\/?*\[\]:]/g,' ')} ${ymd(NOW)}.xlsx`);track('report',null,{kind:'exlist',n:rows.length})}
 Object.assign(KITACT,{evid:d=>openEvidence(invoices.find(x=>x.id===+d.id)),ocrText:d=>openOcr(invoices.find(x=>x.id===+d.id)),
   evGo:d=>{const b=document.getElementById('evb'+d.n);if(!b)return;const c=b.closest('.ev-pages');if(c&&c.scrollHeight>c.clientHeight+4)c.scrollTo({top:b.getBoundingClientRect().top-c.getBoundingClientRect().top+c.scrollTop-c.clientHeight/3,behavior:'smooth'});b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}});
 
