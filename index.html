@@ -292,7 +292,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .todo-t tbody tr:last-child{border-bottom:0}}
 @media (max-width:520px){.todo-t tr{grid-template-columns:auto minmax(0,1fr)}.todo-t td:nth-child(6){grid-column:1/-1;grid-row:auto}.todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/-1}}
 .uc-f{margin:10px 0}.uc-l{margin-bottom:4px}.uc-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:40px}.uc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface-3);border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px}.uc-in{border:0;outline:0;flex:1;min-width:160px;background:transparent;font:inherit;padding:4px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}.ct-mode button{border:0;border-left:1px solid var(--line);background:none;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}.ct-mode button:first-child{border-left:0}.ct-mode button.on{background:var(--accent);color:#fff;font-weight:600}.ex-list td,.ex-list th{white-space:nowrap}.ex-list tr.dim td{opacity:.55}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}.decl-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:22px 16px;border:2px dashed var(--line);border-radius:10px;justify-content:center;text-align:center}.decl-drop.on{border-color:var(--accent);background:var(--surface)}.ct-mode button{border:0;border-left:1px solid var(--line);background:none;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}.ct-mode button:first-child{border-left:0}.ct-mode button.on{background:var(--accent);color:#fff;font-weight:600}.ex-list td,.ex-list th{white-space:nowrap}.ex-list tr.dim td{opacity:.55}
 .u-c.vw{border-style:dashed}
 .u-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .ct-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.ct-tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}.ct-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -1637,17 +1637,26 @@ function declParse(t,fname){const T=String(t||'');const stem=String(fname||'').r
   if(!awb){const rest=stem.replace(/\d{5}-?\d{2}-?\d{6}[A-Z]/,'');awb=((rest.match(/[0-9A-Z]{8,20}/g)||[]).find(x=>x.replace(/\D/g,'').length>=8))||''}
   const clr=(T.match(/수리\s*일자\s*(\d{4})[\/.\-](\d{2})[\/.\-](\d{2})/)||[]).slice(1).join('-');
   return {decl,awb:awb.toUpperCase(),clr}}
-function declUp(){const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='.pdf,application/pdf';
-  inp.onchange=async()=>{const fs=[...(inp.files||[])];if(!fs.length)return;toast(`수입신고필증 ${fs.length}개를 읽는 중…`);const out=[];
-    for(const f of fs){try{let t='';try{t=await pdfText(f,1)}catch(e){}const d=declParse(t,f.name);
-        if(!d.awb&&!d.decl){out.push({f:f.name,why:'신고번호·운송장 번호를 찾지 못함'});continue}
-        const path=`decl/${safeName(d.awb||d.decl)}/${safeName(f.name)}`;const up=await sb.storage.from('invoices').upload(path,f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error;
-        const n=await q(sb.rpc('link_decl_doc',{p_path:path,p_awb:d.awb||null,p_decl:d.decl||null,p_fname:f.name,p_source:'web'}));out.push({f:f.name,d,n})}
-      catch(e){out.push({f:f.name,why:/link_decl_doc|function/i.test(e.message)?'upgrade-65.sql을 먼저 실행해 주세요':e.message})}}
-    await loadAll();render();
-    openModal(`<h3>수입신고필증 올리기 결과</h3><div class="tw"><table><thead><tr><th>파일</th><th>신고번호</th><th>운송장</th><th>연결</th></tr></thead><tbody>${out.map(r=>`<tr><td class="sm">${esc(r.f)}</td><td class="mono sm">${esc(r.d?r.d.decl||'—':'')}</td><td class="mono sm">${esc(r.d?r.d.awb||'—':'')}</td><td>${r.why?`<span class="pill p-c">${esc(r.why)}</span>`:r.n?`<span class="pill p-g">${r.n}줄 연결</span>`:'<span class="pill p-a">올림 · 운송장이 들어오면 자동 연결</span>'}</td></tr>`).join('')}</tbody></table></div>
-    <div class="bar"><span class="grow"></span><button class="btn pri" data-act="close">닫기</button></div>`,'wide')};
-  inp.click()}
+// 필증 PDF 올리기 창: 끌어다 놓기 · 파일 고르기(여러 개) → 미리 읽어 신고번호·운송장·시스템 연결 대상을 보여 주고 → 한 번에 올림
+function declUp(){S.declQ=[];S.declBusy=false;declModal()}
+function declMatch(d){const a=normAwb(d.awb),k=String(d.decl||'').replace(/\W/g,'');
+  return invoices.filter(i=>(a&&normAwb(i.bl)===a)||(k&&i.cg&&String(i.cg.declNo||'').replace(/\W/g,'')===k))}
+function declModal(){const Q=S.declQ||[];const busy=!!S.declBusy;const todo=Q.filter(r=>!r.done&&!r.why);
+  const tgt=r=>{if(!r.d)return '<span class="muted sm">읽는 중…</span>';if(r.why&&!r.done)return '<span class="muted sm">—</span>';const m=declMatch(r.d);if(!m.length)return '<span class="muted sm">아직 시스템에 없음 · 들어오면 자동 연결</span>';const i=m[0];return `<span class="sm">${esc(i.carrier||'')} ${esc(fmtAwb(i.bl)||'')} · ${esc((cust(i.cust)||{}).short||i.cust)}${m.length>1?` · ${m.length}줄`:''}</span>`};
+  const st=r=>r.why?`<span class="pill p-c">${esc(r.why)}</span>`:r.done?(r.n?`<span class="pill p-g">${r.n}줄 연결</span>`:'<span class="pill p-a">올림 · 운송장이 들어오면 자동 연결</span>'):r.up?'<span class="pill p-n">올리는 중…</span>':r.d?'<span class="pill p-n">대기</span>':'';
+  openModal(`<h3>수입신고필증 PDF 올리기</h3>
+  <p class="note" style="margin:0 0 8px">엔컴에서 저장한 필증 PDF를 여러 개 한 번에 올립니다. PDF 글자에서 신고번호·운송장 번호를 읽고, 못 읽으면 파일 이름에서 찾습니다. 올린 필증은 그 운송장에 붙어 수리 안내 메일에 자동 첨부됩니다.</p>
+  <div class="decl-drop" id="declDrop" ondragover="event.preventDefault();event.stopPropagation();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="declDrop(event)">
+    <b>PDF를 여기에 끌어다 놓거나</b> <button class="btn sm" data-act="declPick" ${busy?'disabled':''}>파일 고르기</button><span class="muted sm">여러 개 한 번에 고를 수 있습니다</span></div>
+  ${Q.length?`<div class="tw" style="max-height:46vh;overflow:auto;margin-top:10px"><table><thead><tr><th>파일</th><th>신고번호</th><th>운송장</th><th>붙을 곳</th><th>상태</th><th></th></tr></thead><tbody>
+    ${Q.map((r,k)=>`<tr><td class="sm" style="max-width:240px;overflow:hidden;text-overflow:ellipsis" title="${esc(r.f.name)}">${esc(r.f.name)}</td><td class="mono sm">${esc(r.d?r.d.decl||'—':'')}</td><td class="mono sm">${esc(r.d?r.d.awb||'—':'')}</td><td>${tgt(r)}</td><td>${st(r)}</td><td>${!busy&&!r.done?`<button class="btn sm" data-act="declRm" data-k="${k}" aria-label="목록에서 빼기">빼기</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="bar" style="margin-top:10px"><span class="muted sm">${Q.length?`${Q.length}개 · 올릴 것 ${todo.length}개${Q.filter(r=>r.done).length?` · 올림 ${Q.filter(r=>r.done).length}개`:''}`:'아직 고른 파일이 없습니다'}</span><span class="grow"></span>
+    <button class="btn" data-act="close">${Q.some(r=>r.done)&&!todo.length?'닫기':'취소'}</button>${todo.length?`<button class="btn pri" data-act="declGo" ${busy||todo.some(r=>!r.d)?'disabled':''}>${busy?'올리는 중…':`${todo.length}개 올리기`}</button>`:''}</div>`,'wide')}
+async function declAdd(files){const fs=[...(files||[])].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');const skip=(files||[]).length-fs.length;
+  S.declQ=S.declQ||[];const add=fs.filter(f=>!S.declQ.some(r=>r.f.name===f.name&&r.f.size===f.size)).map(f=>({f}));S.declQ.push(...add);declModal();
+  if(skip)toast(`PDF가 아닌 파일 ${skip}개는 뺐습니다`);
+  for(const r of add){let t='';try{t=await pdfText(r.f,1)}catch(e){}r.d=declParse(t,r.f.name);if(!r.d.awb&&!r.d.decl)r.why='신고번호·운송장 번호를 찾지 못함';if(!document.getElementById('modal').hidden&&document.getElementById('declDrop'))declModal()}}
+window.declDrop=e=>{e.preventDefault();e.stopPropagation();document.getElementById('declDrop').classList.remove('on');if(S.declBusy)return;declAdd(e.dataTransfer&&e.dataTransfer.files)};
 function issBox(i,all){if(!DB)return '';const ed=canEdit(i.cust);const iss=all.find(x=>x.issStatus==='발급 중');const done=all.filter(x=>x.issStatus==='발급 완료');
   const wait=all.filter(x=>['잔량 부족','확인서 없음','차감 대기'].includes(x.status));
   if(iss){const its=all.filter(x=>x.issStatus==='발급 중');return `<div class="iss-box"><span class="pill p-w">◐ 요건 발급 중 · ${issDays(iss)+1}일째</span>
@@ -2247,6 +2256,16 @@ async function exListWrite(rows,name){const X=await loadXLSXStyle();const F='맑
   const ws2=X.utils.aoa_to_sheet(aoa2);ws2['!cols']=[{wch:18},{wch:24},{wch:44},{wch:12},{wch:9},{wch:12},{wch:13},{wch:10},{wch:11},{wch:10}];ws2['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:aoa2.length-1,c:hd2.length-1}})};
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'면제확인서 목록');X.utils.book_append_sheet(wb,ws2,'확인서별 요약');
   X.writeFile(wb,`${name.replace(/[\\\/?*\[\]:]/g,' ')} ${ymd(NOW)}.xlsx`);track('report',null,{kind:'exlist',n:rows.length})}
+Object.assign(KITACT,{
+  declPick:()=>{const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='.pdf,application/pdf';inp.onchange=()=>declAdd(inp.files);inp.click()},
+  declRm:d=>{(S.declQ||[]).splice(+d.k,1);declModal()},
+  declGo:async()=>{const Q=(S.declQ||[]).filter(r=>!r.done&&!r.why&&r.d);if(!Q.length)return;S.declBusy=true;declModal();
+    for(const r of Q){r.up=true;declModal();
+      try{const path=`decl/${safeName(r.d.awb||r.d.decl)}/${safeName(r.f.name)}`;const up=await sb.storage.from('invoices').upload(path,r.f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error;
+        r.n=await q(sb.rpc('link_decl_doc',{p_path:path,p_awb:r.d.awb||null,p_decl:r.d.decl||null,p_fname:r.f.name,p_source:'web'}));r.done=true}
+      catch(e){r.why=/link_decl_doc|function/i.test(e.message)?'upgrade-65.sql을 먼저 실행해 주세요':e.message}
+      r.up=false;declModal()}
+    S.declBusy=false;await loadAll();render();declModal();const ok=Q.filter(r=>r.done).length;toast(`수입신고필증 ${ok}개를 올렸습니다${ok<Q.length?` · ${Q.length-ok}개 실패`:''}`)}});
 Object.assign(KITACT,{evid:d=>openEvidence(invoices.find(x=>x.id===+d.id)),ocrText:d=>openOcr(invoices.find(x=>x.id===+d.id)),
   evGo:d=>{const b=document.getElementById('evb'+d.n);if(!b)return;const c=b.closest('.ev-pages');if(c&&c.scrollHeight>c.clientHeight+4)c.scrollTo({top:b.getBoundingClientRect().top-c.getBoundingClientRect().top+c.scrollTop-c.clientHeight/3,behavior:'smooth'});b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}});
 
