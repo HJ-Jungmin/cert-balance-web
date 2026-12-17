@@ -1153,7 +1153,7 @@ function doIssue(no){const c=certOf(no);const q=+document.getElementById('isQty'
   exempts.push({id,cert:no,qty:q,used:0,issued:dt,expiry:ex,docNo});track('issue',null,{cust:certCust(c)});closeModal();toast(`${id} 등록. 발급 가능 잔량 ${avail(c)}개`);render()}
 function fieldConf(i){return i.fc||{inv:.98,bl:.96,study:.95,model:.97,qty:i.conf}}
 const RF=[['inv','인보이스 번호'],['bl','운송장 번호 (AWB·B/L)'],['study','연구번호'],['model','모델명'],['qty','수량']];
-function openReview(i){nrNormalize(i);setTimeout(()=>{rvUpErr='';rvUpCheck(false);invNoFill(i).catch(()=>{});rvSuggest()},0);S.revStart=Date.now();const fc=fieldConf(i);S.revOrig={inv:i.inv,bl:i.bl,study:i.study,model:i.model,qty:i.qty};
+function openReview(i){nrNormalize(i);setTimeout(()=>{rvUpErr='';rvUpCheck(false);if(DB)othLoad().then(()=>{if(document.getElementById('rvUp'))rvUpRender()}).catch(()=>{});invNoFill(i).catch(()=>{});rvSuggest()},0);S.revStart=Date.now();const fc=fieldConf(i);S.revOrig={inv:i.inv,bl:i.bl,study:i.study,model:i.model,qty:i.qty};
   const low=RF.filter(([k])=>(fc[k]??1)<.8).map(([,n])=>n);
   const pc=v=>v>=.9?'p-g':v>=.8?'p-n':'p-w';
   const man=!!i.manual||(DB&&!i.parsed);
@@ -1165,7 +1165,7 @@ function openReview(i){nrNormalize(i);setTimeout(()=>{rvUpErr='';rvUpCheck(false
   ${catOf(i)!=='device'&&catOf(i)!=='none'?`<p class="note" style="margin:0">현재 구분: <b>${CAT_NAME[catOf(i)]}${routeOf(i)?' · '+esc(routeOf(i).name):''}</b>${i.docProto?` · 인보이스 Protocol <span class="mono">${esc(i.docProto)}</span>`:''}${i.drug?`<br>의약품: ${esc(drugName(i))}${i.drug.batch?' · Batch '+esc(i.drug.batch):''}${i.drug.expiry?' · 유효 '+esc(i.drug.expiry):''}${i.drug.std_no?' · 표준통관예정보고 '+esc(i.drug.std_no):''}`:''}. 의료기기 요건 건이면 아래 품목을 넣고 「확인」을 누르세요.</p>`:''}
   <p class="note" style="margin:0">${man?`${i.manual?'수집 메일에서 넣은 건입니다. ':''}AI 판독 전이므로 첨부된 인보이스 PDF${i.attachment?`(<span class="mono">${esc(i.attachment)}</span>, 수집기 폴더의 결과\\첨부)`:''}를 보고 연구번호·모델명·수량을 직접 넣어 주세요.`:`스캔 인보이스에서 AI가 읽은 값입니다. ${low.length?`<b style="color:var(--warn)">${low.join(', ')}</b> 칸만 원본과 비교해 확인하세요.`:'모든 칸의 신뢰도가 높습니다. 맞으면 바로 차감하세요.'}`}</p>
   <datalist id="dlStudy">${studies.filter(x=>!i.cust||x.cust===i.cust).map(x=>`<option value="${esc(x.no)}">`).join('')}</datalist><datalist id="dlModel"></datalist>
-  ${(()=>{const stv=i.study||(i.docProto&&studies.some(x=>x.no===String(i.docProto).toUpperCase())?String(i.docProto).toUpperCase():'')||'';const f=(k,n,inp)=>{const v=fc[k]??1;return `<label><span>${n}${man?'':` <span class="pill ${pc(v)} rv-cf">${Math.round(v*100)}%</span>`}</span>${inp}</label>`};
+  ${(()=>{const dp=String(i.docProto||'').toUpperCase();const stv=i.study||(dp&&(studies.some(x=>x.no===dp)||/^[A-Z]{1,4}\d{4,}[A-Z0-9]*$/.test(dp))?dp:'')||'';const f=(k,n,inp)=>{const v=fc[k]??1;return `<label><span>${n}${man?'':` <span class="pill ${pc(v)} rv-cf">${Math.round(v*100)}%</span>`}</span>${inp}</label>`};
     return `<div class="rv-top">${f('study','연구번호',`<input id="rv_study" class="mono ${!man&&(fc.study??1)<.8?'lowc':''}" list="dlStudy" placeholder="연구번호" value="${esc(stv)}">`)}
     ${f('inv','인보이스 번호',`<input id="rv_inv" class="mono ${!man&&(fc.inv??1)<.8?'lowc':''}" value="${esc(man&&i.inv==='(판독 전)'?'':i.inv??'')}">`)}
     ${f('bl','운송장 번호',`<input id="rv_bl" class="mono ${!man&&(fc.bl??1)<.8?'lowc':''}" value="${esc(i.bl??'')}">`)}</div>`})()}
@@ -1207,7 +1207,8 @@ const upAvail=e=>e.up&&e.up.remain!=null?Math.round(e.up.remain)-inflight(e):nul
 const UP_FRESH=6*36e5;
 let rvUpBusy=false,rvUpErr='';
 function rvOthBlock(inv){if(!inv)return '';const s=othState(inv);const ks=Object.keys(s);if(!ks.length)return '';
-  return ks.map(k=>{const g=s[k];return `<div class="rv-up-h"><b>${OTH[k].full}</b> · ${esc(g.items.map(x=>x.desc+(x.qty?' × '+x.qty:'')).join(', '))}${g.st==='발급'?'<span class="pill p-g">발급</span>':g.st==='신청'?'<span class="pill p-n">발급 대기</span>':`<span class="pill ${OTH[k].c}">신청 필요</span>`}${canEdit(inv.cust)&&DB&&g.st!=='발급'?` <button class="lnk sm" data-act="othForm" data-id="${inv.id}" data-kind="${k}">${g.st==='신청 필요'?'신청 기록':'발급 등록'}</button>`:''}</div>
+  return ks.map(k=>{const g=s[k];return `<div class="rv-up-h"><b>${OTH[k].full}</b> · ${esc(g.items.map(x=>x.desc+(x.qty?' × '+x.qty:'')).join(', '))}${(()=>{const cs=g.st==='신청 필요'?othCands(inv,k):[];return (g.st==='발급'?'<span class="pill p-g">발급</span>':g.st==='신청'?'<span class="pill p-n">발급 대기</span>':cs.length?'<span class="pill p-n">미리 신청함 · 연결 필요</span>':`<span class="pill ${OTH[k].c}">신청 필요</span>`)+(canEdit(inv.cust)&&DB&&g.st!=='발급'&&!cs.length?` <button class="lnk sm" data-act="othForm" data-id="${inv.id}" data-kind="${k}">${g.st==='신청 필요'?'신청 기록':'발급 등록'}</button>`:'')+'</div>'
+      +(cs.length&&canEdit(inv.cust)?`<div class="sm" style="display:flex;flex-direction:column;gap:4px;margin:4px 0 2px">${cs.map(o=>`<div><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status}</span> <span class="mono">${esc(othNo(o))}</span>${o.approvalNo&&o.applyNo?` <span class="muted mono">· 승인 ${esc(o.approvalNo)}</span>`:''} · ${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}${o.up&&o.up.remain!=null?` · 유니패스 잔량 ${o.up.remain}`:''} <button class="btn sm" data-act="othLink" data-o="${o.id}" data-id="${inv.id}" data-rv="1">이 운송장에 연결</button></div>`).join('')}</div>`:'')})()}
     ${g.certs.length?`<table class="rv-up-t"><thead><tr><th>신청번호 · 승인번호</th><th>스티커</th><th>유니패스</th></tr></thead><tbody>${g.certs.map(o=>`<tr><td class="mono">${esc(o.applyNo||'—')}<div class="muted sm">${esc(o.approvalNo?'승인 '+o.approvalNo:'승인번호 없음')}</div></td><td class="mono sm">${esc(stRange(o)||'—')}</td><td class="sm" style="white-space:normal">${othUpTxt(o)||'<span class="muted">조회 전</span>'}</td></tr>`).join('')}</tbody></table>`:''}`}).join('')}
 function rvUpRender(){const box=document.getElementById('rvUp');if(!box)return;const inv=invoices.find(x=>x.id===+box.dataset.inv);
   const items=rvItems().filter(x=>x.study&&x.model&&x.qty>0);const ob=rvOthBlock(inv);if(!items.length&&!ob){box.innerHTML='';return}
@@ -1639,8 +1640,8 @@ function clrCell(i){const g=clrG(i);if(!g.every(x=>EV.cleared.f(x)))return '';if
   const w=h=>`<div style="margin-top:4px">${h}</div>`;
   if(st==='발송 완료')return w(`<span class="pill p-g" title="${esc((g.find(x=>x.clrBy)||{}).clrBy||'')}">✉ 수리 안내 보냄${sent?' '+fdt(sent):''}</span>`);
   if(st==='발송 대기')return w(`<span class="pill p-a" title="통관담당 PC의 Outlook에서 1분 안에 보냅니다">✉ 수리 안내 발송 대기</span> <button class="btn sm" data-act="clrCancel" data-id="${i.id}">취소</button>`);
-  if(st==='발송 실패')return w(`${clrCkBox(i)}<span class="pill p-c" title="${esc((g.find(x=>x.clrNote)||{}).clrNote||'')}">수리 안내 실패</span> <button class="btn sm" data-act="clrOpen" data-id="${i.id}">다시 보내기</button>`);
-  return w(`${clrCkBox(i)}<button class="btn sm pri" data-act="clrOpen" data-id="${i.id}" title="수입신고 수리 완료를 고객사에 메일로 안내합니다 (이 운송장만)">✉ 수리 안내 보내기</button>`)}
+  if(st==='발송 실패')return w(`<span class="pill p-c" title="${esc((g.find(x=>x.clrNote)||{}).clrNote||'')}">수리 안내 실패</span> <button class="btn sm" data-act="clrOpen" data-id="${i.id}">다시 보내기</button>`);
+  return w(`<button class="btn sm pri" data-act="clrOpen" data-id="${i.id}" title="수입신고 수리 완료를 고객사에 메일로 안내합니다 (이 운송장만)">✉ 수리 안내 보내기</button>`)}
 // ── 통관(수리 안내) 메일 양식: 고객사별 (customers.clr_tpl) · 통관담당 · 요건 담당이 「메일 양식」 메뉴에서 고침
 const CLR_TPL_DEF={subj:'',body:'안녕하세요, 관세법인 한주 {담당자}입니다.\n\n아래 건 수입신고 수리 완료되어 안내드립니다.\n\n운송장: {쿠리어} {운송장}\n인보이스: {인보이스}\n수입신고번호: {신고번호}\n수리일시: {수리일시}\n품목:\n{품목}\n\n감사합니다.\n관세법인 한주 {담당자} 드림'};
 const CLR_VARS=[['담당자','보내는 통관담당 이름'],['쿠리어','FedEx · DHL …'],['운송장','운송장 번호'],['인보이스','인보이스 번호'],['신고번호','수입신고번호'],['수리일시','수리 일시'],['품목','연구 · 모델 × 수량 (여러 줄)'],['연구번호','연구번호'],['원래제목','원래 쿠리어 메일 제목']];
@@ -1709,15 +1710,19 @@ function clrFillOne(i){const d=clrDraft(i);const ctx={담당자:d.nm,쿠리어:i
 // 수리 안내 일괄: 할 일에서 운송장 여러 개 체크 → 각각 보내기 / 한 메일로 묶기(최신 운송장 메일에 회신 · 필증 ZIP)
 const clrElig=i=>{const g=clrG(i);if(!g.every(x=>EV.cleared.f(x))||!(canEdit(i.cust)||isCustomsOf(i.cust)))return false;const st=(g.find(x=>x.clrStatus)||{}).clrStatus;return !st||st==='발송 실패'};
 const clrKey=i=>`${i.cust}|${i.carrier}|${i.bl||i.id}`;
-function clrCkBox(i){if(!clrElig(i))return '';const k=clrKey(i);return `<label class="clr-ckl" title="수리 안내 일괄 보내기에 넣기"><input type="checkbox" class="clr-ck" data-k="${esc(k)}" data-id="${i.id}" ${(S.clrSel||new Map()).has(k)?'checked':''} onclick="event.stopPropagation()" onchange="clrCk(this)"> 일괄</label> `}
+function clrCkBox(i){const g=clrG(i);if(!g.every(x=>EV.cleared.f(x))||!(canEdit(i.cust)||isCustomsOf(i.cust)))return '';const k=clrKey(i);
+  if(!clrElig(i)){const st=(g.find(x=>x.clrStatus)||{}).clrStatus;return `<input type="checkbox" class="clr-ck-off" disabled title="수리 안내 ${esc(st||'')} · 일괄 보내기에서 빠짐" aria-label="수리 안내 이미 처리됨"> `}
+  return `<input type="checkbox" class="clr-ck" data-k="${esc(k)}" data-id="${i.id}" ${(S.clrSel||new Map()).has(k)?'checked':''} onclick="event.stopPropagation()" onchange="clrCk(this)" title="수리 안내 일괄 보내기에 넣기" aria-label="수리 안내 일괄 선택"> `}
+function clrAllBox(list){const ks=[...new Set(list.filter(clrElig).map(clrKey))];if(!ks.length)return '';const sel=S.clrSel||new Map();
+  return `<input type="checkbox" id="clrAllCk" ${ks.every(k=>sel.has(k))?'checked':''} onchange="clrAll(this.checked)" title="수리 안내를 아직 안 보낸 수리 완료 건 모두 선택" aria-label="수리 안내 일괄 모두 선택"> `}
 window.clrCk=el=>{S.clrSel=S.clrSel||new Map();el.checked?S.clrSel.set(el.dataset.k,+el.dataset.id):S.clrSel.delete(el.dataset.k);clrBarSync()};
 window.clrAll=on=>{S.clrSel=S.clrSel||new Map();document.querySelectorAll('.clr-ck').forEach(c=>{c.checked=on;on?S.clrSel.set(c.dataset.k,+c.dataset.id):S.clrSel.delete(c.dataset.k)});if(!on)S.clrSel.clear();clrBarSync()};
 function clrBar(list){const el=[...new Set(list.filter(clrElig).map(clrKey))].length;if(!el)return '';const n=(S.clrSel||new Map()).size;
   return `<div class="bar ext-bar" id="clrBar" style="margin:0 0 8px;${n?'':'display:none'}"><span>✉ 수리 안내 <b id="clrN">${n}</b>개 운송장 선택</span>
     <button class="btn sm pri" data-act="clrBatchOpen" title="최신 운송장의 쿠리어 메일에 회신으로 한 통 · 선택한 운송장의 필증을 ZIP 하나로 묶어 첨부 (예: DHL 의약품 당일 건)">한 메일로 묶어 보내기 (필증 ZIP)</button>
     <button class="btn sm" data-act="clrBulkEach" title="운송장마다 평소 양식으로 한 통씩, 차례대로 발송 대기에 올립니다">각각 보내기</button>
-    <button class="btn sm" onclick="clrAll(false)">선택 해제</button><span class="muted sm">수리된 건 중 수리 안내를 아직 안 보낸 운송장에만 「일괄」 체크가 생깁니다</span></div>`}
-function clrBarSync(){const n=(S.clrSel||new Map()).size;const b=document.getElementById('clrBar');if(b){b.style.display=n?'':'none';document.getElementById('clrN').textContent=n}}
+    <button class="btn sm" onclick="clrAll(false)">선택 해제</button><span class="muted sm">수신일 앞 체크 · 수리 안내를 이미 보낸 운송장은 체크할 수 없습니다</span></div>`}
+function clrBarSync(){const n=(S.clrSel||new Map()).size;const b=document.getElementById('clrBar');if(b){b.style.display=n?'':'none';document.getElementById('clrN').textContent=n}const a=document.getElementById('clrAllCk');if(a){const cs=[...document.querySelectorAll('.clr-ck')];a.checked=cs.length>0&&cs.every(c=>c.checked)}}
 function clrSelInv(){return [...(S.clrSel||new Map()).values()].map(id=>invoices.find(x=>x.id===id)).filter(Boolean)}
 async function clrBulkEach(){const xs=clrSelInv();if(!xs.length)return;if(new Set(xs.map(x=>x.cust)).size>1)return toast('고객사가 다른 운송장은 함께 보낼 수 없습니다. 고객사별로 골라 주세요');
   const bad=xs.filter(x=>{const d=clrDraft(x);return !d.snd||!d.to.length});if(bad.length)return toast(`받는 사람(쿠리어 메일)이나 통관담당이 없는 운송장 ${bad.length}개가 있습니다: ${bad.map(x=>fmtAwb(x.bl)).join(', ')} · 그 건은 「수리 안내 보내기」로 따로 보내 주세요`);
@@ -1904,7 +1909,7 @@ function vTodo(){
     const item=catOf(i)==='drug'&&i.drug?`<div class="it-m" title="${esc(drugName(i))}">${esc(drugName(i).slice(0,70))}</div><div class="muted sm">${esc([i.docProto||i.drug.protocol,i.drug.batch&&'Batch '+i.drug.batch,i.drug.std_no&&'표준통관 '+i.drug.std_no].filter(Boolean).join(' · '))}</div>`
       :catOf(i)==='forward'&&!i.study?`<div class="mono">${esc(i.docProto||'—')}</div><div class="muted sm">통관만 · 확인서 차감 없음</div>`
       :i.parsed?`<div class="it"><span class="mono">${esc(i.study||'—')}</span>${conf}</div><div class="it-m" title="${esc(i.model||'')}">${esc(shortModel(i.model))} <b class="mono">× ${i.qty??'—'}</b></div>${kitsOfInv(i.id).length?`<div class="muted sm">${kitsOfInv(i.id).map(k=>`${esc(k.kit)} ${k.qty}`).join(' · ')}</div>`:''}`:'<span class="muted">판독 전</span>';
-    return `<tr class="${dn?'done-row':''}"><td class="mono rc">${extCkBox(i)}${rcvCell(i)}</td><td>${CB(i.cust)}</td>
+    return `<tr class="${dn?'done-row':''}"><td class="mono rc">${extCkBox(i)}${clrCkBox(i)}${rcvCell(i)}</td><td>${CB(i.cust)}</td>
     <td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}" title="진행 현황·상세 보기"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl)||'운송장 없음')}</span></button></td>
     <td class="wrapc">${item}</td>
     <td class="wrapc">${catOf(i)==='forward'?`<span class="pill p-a" style="margin-right:4px">${esc((routeOf(i)||{}).name||'전달')}</span>`:catOf(i)==='drug'?'<span class="pill p-w" style="margin-right:4px">의약품</span>':''}${dn?`<span class="pill p-g">✓ ${di[0]}</span><div class="muted sm">${esc(i.status)}</div>`:pill(i.status)+(i.note?`<div class="muted sm">${esc(i.note)}</div>`:'')}${!dn&&!inPeriod(i)?'<div class="sm" style="color:var(--warn)">기간 전부터 미처리</div>':''}${!dn&&i.cleared?'<div class="sm" style="color:var(--crit);font-weight:600">이미 수리됨 · 차감 필요</div>':''}${othItems(i).length?`<div style="margin-top:3px">${othPills(i)}</div>`:''}</td>
@@ -1922,7 +1927,7 @@ function vTodo(){
     // 품목이 여러 개인 운송장은 버튼 하나로 통일 → 상세 창에서 품목별로 처리
     const act=dn?'':`<button class="btn sm pri" data-act="detail" data-id="${i.id}" title="상세 창에서 품목별로 처리">처리하기</button>`;
     const last=dn?g.map(x=>doneInfo(x)).sort((a,b)=>String(b[1]).localeCompare(String(a[1])))[0]:null;
-    return `<tr class="${dn?'done-row':''}"><td class="mono rc">${extCkBox(i)}${rcvCell(i)}</td><td>${CB(i.cust)}</td>
+    return `<tr class="${dn?'done-row':''}"><td class="mono rc">${extCkBox(i)}${clrCkBox(i)}${rcvCell(i)}</td><td>${CB(i.cust)}</td>
     <td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}" title="품목·진행 현황 보기"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl))}</span></button></td>
     <td class="wrapc"><div class="it"><span class="mono">${esc(sts.join(', ')||'—')}</span></div><div class="it-m"><b>품목 ${g.length}개</b> <span class="muted sm">· 합계 ${g.reduce((a,x)=>a+(+x.qty||0),0)}개</span></div><div class="muted sm" title="${esc(g.map(x=>`${x.model} × ${x.qty}`).join('\n'))}">${esc(shortModel(i.model))}${g.length>1?` 외 ${g.length-1}`:''}</div></td>
     <td class="wrapc">${dn?`<span class="pill p-g">✓ ${last[0]}</span>`:Object.entries(cnt).map(([k,n])=>`${pill(k)}${n>1||need.length<g.length?` <b class="mono sm">${n}</b>`:''}`).join(' ')}${!dn&&need.length<g.length?`<div class="muted sm">완료 ${g.length-need.length}개</div>`:''}${!dn&&i.cleared?'<div class="sm" style="color:var(--crit);font-weight:600">이미 수리됨 · 차감 필요</div>':''}${othItems(i).length?`<div style="margin-top:3px">${othPills(i)}</div>`:''}</td>
@@ -1944,7 +1949,7 @@ function vTodo(){
   ${search}${dBar}${stBar}</div>
   <div class="tabs" role="tablist">${ro?'':`<button role="tab" class="tab ${tab==='list'?'on':''}" data-act="todoTab" data-t="list" aria-selected="${tab==='list'}">할 일 목록</button>`}<button role="tab" class="tab ${tab==='flow'?'on':''}" data-act="todoTab" data-t="flow" aria-selected="${tab==='flow'}">진행 단계 · 리드타임</button></div>
   <div class="panel">
-  ${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">${gN(list)}건 · 처리할 일 <b style="color:var(--fg)">${pend.length}</b>줄 · 완료 ${done.length}줄${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`${extBar(list)}${clrBar(list)}<table class="todo-t"><thead><tr><th>${extAllBox(list)}수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='clr'?'이 기간에 수리 완료된 건이 없습니다.':show==='prog'?'진행 중인 건이 없습니다. 지난 건은 「수리 완료」·「모두」에서 볼 수 있습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='clr'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
+  ${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">${gN(list)}건 · 처리할 일 <b style="color:var(--fg)">${pend.length}</b>줄 · 완료 ${done.length}줄${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`${extBar(list)}${clrBar(list)}<table class="todo-t"><thead><tr><th>${extAllBox(list)}${clrAllBox(list)}수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='clr'?'이 기간에 수리 완료된 건이 없습니다.':show==='prog'?'진행 중인 건이 없습니다. 지난 건은 「수리 완료」·「모두」에서 볼 수 있습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='clr'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
 
 function vFlow(){
   const list=invoices.filter(i=>inScope(i.cust)&&i.parsed).sort((a,b)=>b.received.localeCompare(a.received));
@@ -3855,6 +3860,11 @@ const chemKey=t=>String(t||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
 const chemMatch=(o,i)=>{if(o.kind!=='chem'||o.cust!==i.cust||o.status!=='발급')return false;const its=new Set((o.items||[]).map(y=>chemKey(y.desc)).filter(k=>k.length>=4));if(!its.size)return false;
   return nrSibs(i).some(v=>(v.nonreq||[]).some(x=>nrKinds(x).includes('chem')&&its.has(chemKey(x.desc))))};
 const othNo=o=>o.applyNo?`신청 ${o.applyNo}`:o.approvalNo?`승인 ${o.approvalNo}`:o.certNo||'#'+o.id;
+// 이 운송장에 아직 연결 안 된, 미리 신청·발급한 확인서 (같은 고객사 · 같은 연구 · 품명이 맞는 것 먼저)
+function othCands(i,k){const s=othState(i);const studs=[...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))];
+  const all=others.filter(o=>o.kind===k&&o.cust===i.cust&&!othSameAwb(o,i)&&!chemMatch(o,i)&&(k==='chem'||!o.study||!studs.length||studs.some(sn=>String(o.study).includes(sn)))&&!(o.up&&o.up.remain===0)&&(k==='chem'||!(o.awbs||[]).length||o.up&&o.up.remain>0));
+  const its=new Set(((s[k]||{}).items||[]).map(x=>nrTerm(x.desc)));const hit=all.filter(o=>(o.items||[]).some(y=>its.has(nrTerm(y.desc))));
+  return (hit.length?hit:all).sort((a,b)=>String(a.applyNo||a.approvalNo).localeCompare(String(b.applyNo||b.approvalNo)))}
 const othCertsOf=i=>others.filter(o=>othSameAwb(o,i)||chemMatch(o,i));
 // 이 운송장에서 적합성평가·전기용품 요건이 붙은 품목 (같은 품명은 한 번)
 function othItems(i){const seen=new Map();for(const v of nrSibs(i))for(const x of v.nonreq||[]){if(x.req||nrSkip(x))continue;for(const k of nrKinds(x)){const t=k+'|'+nrTerm(x.desc);if(!seen.has(t))seen.set(t,{desc:x.desc,qty:x.qty,kind:k,hs:x.hs||''})}}return [...seen.values()]}
@@ -3885,8 +3895,7 @@ function nrKindSet(id,k,kind){const i=invoices.find(x=>x.id===+id);const x=i&&(i
 // 운송장 상세 창 · 적합성평가/전기용품 칸
 function othSection(i){const s=othState(i);const ks=Object.keys(s);const ed=canEdit(i.cust)&&DB;
   if(!ks.length)return '';const studs=[...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))];
-  const cand0=k=>others.filter(o=>o.kind===k&&o.cust===i.cust&&!othSameAwb(o,i)&&!chemMatch(o,i)&&(k==='chem'||!o.study||!studs.length||studs.some(sn=>String(o.study).includes(sn)))&&!(o.up&&o.up.remain===0));
-  const cand=k=>{const all=cand0(k);const its=new Set(((s[k]||{}).items||[]).map(x=>nrTerm(x.desc)));const hit=all.filter(o=>(o.items||[]).some(y=>its.has(nrTerm(y.desc))));return (hit.length?hit:all).sort((a,b)=>String(a.applyNo||a.approvalNo).localeCompare(String(b.applyNo||b.approvalNo)))};
+  const cand=k=>othCands(i,k);
   return `<div id="othSec"><h4 class="dt-h">적합성평가 · 전기용품 면제 · 화학물질확인명세서 <span class="muted sm">· 확인서와 필증(스티커)을 요건 메일에 함께 첨부</span></h4>
   ${ks.map(k=>{const g=s[k];return `<div class="oth-box"><div class="bar" style="margin:0"><b>${OTH[k].full}</b> <span class="pill ${g.st==='발급'?'p-g':g.st==='신청'?'p-n':OTH[k].c}">${g.st==='발급'?'발급 완료':g.st==='신청'?'발급 대기':'신청 필요'}</span><span class="muted sm">${esc(g.items.map(x=>x.desc+(x.qty?' × '+x.qty:'')).join(' · '))}</span><span class="grow"></span>
     ${ed&&g.st!=='발급'?`<button class="btn sm${g.st==='신청 필요'?'':' pri'}" data-act="othForm" data-id="${i.id}" data-kind="${k}">${g.st==='신청 필요'?'신청 기록':'발급 등록'}</button>`:''}</div>
@@ -3945,10 +3954,11 @@ async function othSave(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const
     closeModal();toast(`${OTH[k].full} ${st==='발급'?'발급':'신청'}으로 저장했습니다`);othAfter(i&&i.id)}
   catch(e){err(/other_certs|relation|awbs/i.test(e.message)?'upgrade-48·49.sql을 먼저 실행해 주세요':e.message)}}
 async function othLink(d){const o=others.find(x=>x.id===+d.o);const i=invoices.find(x=>x.id===+d.id);if(!o||!i)return;const key=awbKey(i);
+  if(!DB){if(!d.off){o.awbs=[...new Set([...(o.awbs||[]),key])]}else o.awbs=(o.awbs||[]).filter(x=>x!==key);toast('연결했습니다 (예시)');if(d.rv&&document.getElementById('rvUp'))rvUpRender();else openDetail(i);return}
   const awbs=d.off?(o.awbs||[]).filter(x=>x!==key):[...new Set([...(o.awbs||[]),key])];const upd={awbs};if(d.off&&o.bl===i.bl){upd.bl=null;upd.carrier=null}
   // 화학물질: 이 운송장의 화학물질 품명을 명세서에 기억 → 다음 운송장부터 같은 품명이면 자동으로 붙음
   if(o.kind==='chem'&&!d.off){const have=new Set((o.items||[]).map(y=>nrTerm(y.desc)));const add=othItems(i).filter(x=>x.kind==='chem'&&!have.has(nrTerm(x.desc))).map(x=>({desc:x.desc,qty:null}));if(add.length)upd.items=[...(o.items||[]),...add]}
-  try{await q(sb.from('other_certs').update(upd).eq('id',o.id).select('id'));await othLoad();toast(d.off?'연결을 풀었습니다':o.kind==='chem'?'연결했습니다 · 같은 품명은 다음 운송장부터 자동으로 붙습니다':'이 운송장에 연결했습니다 · 요건 메일에 함께 붙습니다');openDetail(i)}catch(e){toast('실패: '+(/awbs/.test(e.message)?'upgrade-49.sql을 먼저 실행해 주세요':e.message))}}
+  try{await q(sb.from('other_certs').update(upd).eq('id',o.id).select('id'));await othLoad();toast(d.off?'연결을 풀었습니다':o.kind==='chem'?'연결했습니다 · 같은 품명은 다음 운송장부터 자동으로 붙습니다':'이 운송장에 연결했습니다 · 요건 메일에 함께 붙습니다');if(d.rv&&document.getElementById('rvUp'))rvUpCheck(false);else openDetail(i)}catch(e){toast('실패: '+(/awbs/.test(e.message)?'upgrade-49.sql을 먼저 실행해 주세요':e.message))}}
 // 확인서 화면 · 연구별 적합성평가·전기용품 면제확인서
 function othStudySection(no,cid){const list=others.filter(o=>String(o.study||'').split(/,\s*/).includes(no));const ed=canEdit(cid)&&DB;if(!othDb&&DB)return '';
   if(!list.length&&!ed)return '';
