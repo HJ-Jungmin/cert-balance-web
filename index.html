@@ -292,7 +292,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .todo-t tbody tr:last-child{border-bottom:0}}
 @media (max-width:520px){.todo-t tr{grid-template-columns:auto minmax(0,1fr)}.todo-t td:nth-child(6){grid-column:1/-1;grid-row:auto}.todo-t td:nth-child(3),.todo-t td:nth-child(4),.todo-t td:nth-child(5),.todo-t td:nth-child(7){grid-column:1/-1}}
 .uc-f{margin:10px 0}.uc-l{margin-bottom:4px}.uc-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:40px}.uc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface-3);border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px}.uc-in{border:0;outline:0;flex:1;min-width:160px;background:transparent;font:inherit;padding:4px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}.mt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.mt-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.mt-card-h{display:flex;align-items:baseline;gap:8px}.mt-card-b{display:grid;gap:4px}.mt-row{display:grid;grid-template-columns:64px 1fr;gap:8px}.mt-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt-card>.btn,.mt-card>.muted{align-self:flex-end}.decl-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:22px 16px;border:2px dashed var(--line);border-radius:10px;justify-content:center;text-align:center}.decl-drop.on{border-color:var(--accent);background:var(--surface)}.ct-mode button{border:0;border-left:1px solid var(--line);background:none;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}.ct-mode button:first-child{border-left:0}.ct-mode button.on{background:var(--accent);color:#fff;font-weight:600}.ex-list td,.ex-list th{white-space:nowrap}.ex-list tr.dim td{opacity:.55}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg span{display:block;padding:4px 10px;font-size:12px;border-left:1px solid var(--line)}.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}.panel.tf{padding:12px 14px;margin-bottom:12px}.tf-row{margin:0;padding:6px 0;flex-wrap:wrap;gap:6px;align-items:center}.tf-row+.tf-row{border-top:1px solid var(--line)}.tf-l{min-width:56px;color:var(--muted);font-size:12.5px;font-weight:600}.tf-sep{width:1px;height:18px;background:var(--line);margin:0 4px}.mt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.mt-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.mt-card-h{display:flex;align-items:baseline;gap:8px}.mt-card-b{display:grid;gap:4px}.mt-row{display:grid;grid-template-columns:64px 1fr;gap:8px}.mt-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt-card>.btn,.mt-card>.muted{align-self:flex-end}.decl-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:22px 16px;border:2px dashed var(--line);border-radius:10px;justify-content:center;text-align:center}.decl-drop.on{border-color:var(--accent);background:var(--surface)}.ct-mode button{border:0;border-left:1px solid var(--line);background:none;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}.ct-mode button:first-child{border-left:0}.ct-mode button.on{background:var(--accent);color:#fff;font-weight:600}.ex-list td,.ex-list th{white-space:nowrap}.ex-list tr.dim td{opacity:.55}
 .u-c.vw{border-style:dashed}
 .u-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .ct-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.ct-tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}.ct-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -425,12 +425,12 @@ const f1=n=>(Math.round(n*10)/10).toFixed(1);
 /* ---------- 예시 데이터 ---------- */
 let NOW=new Date('2026-12-01T09:30');
 const ROLES={admin:'관리자',staff:'담당자',viewer:'조회 전용',client:'고객사 사용자'};
-const MENUS=[['dashboard','대시보드'],['todo','할 일'],['inbox','수집 메일'],['flow','진행 현황'],['certs','확인서'],['items','품목 구성'],['log','차감 이력'],['kpi','KPI'],['mtpl','메일 양식'],['users','사용자 관리'],['perms','권한 관리'],['customers','고객사 관리'],['calendar','영업일 달력'],['mail','메일 연결']];
+const MENUS=[['dashboard','대시보드'],['todo','할 일'],['inbox','수집 메일'],['flow','진행 현황'],['certs','확인서'],['items','품목 구성'],['log','차감 이력'],['kpi','KPI'],['users','사용자 관리'],['perms','권한 관리'],['customers','고객사 관리'],['calendar','영업일 달력'],['mail','메일 연결']];
 const ADMIN_MENUS=['users','perms','customers','calendar','mail'];
 const perms={
   admin:new Set(MENUS.map(m=>m[0])),
-  staff:new Set(['dashboard','todo','inbox','flow','certs','items','log','kpi','mtpl']),
-  viewer:new Set(['dashboard','todo','inbox','flow','certs','items','log','kpi','mtpl']),
+  staff:new Set(['dashboard','todo','inbox','flow','certs','items','log','kpi','customers']),
+  viewer:new Set(['dashboard','todo','inbox','flow','certs','items','log','kpi','customers']),
   client:new Set(['dashboard','flow','certs','kpi'])
 };
 const customers=[
@@ -523,6 +523,7 @@ function addBiz(start,h){let t=P(start);const H=holi();let g=0;
 /* ---------- 인보이스 ---------- */
 const invoices=[];const syncPending=[];let seq=1;
 /* 품목 구성: 연구 > Type(모델) > Kit, 인보이스별 Kit 수량, 도입 전 출고 기록 */
+let clrTpls=[];  // 담당자별 통관 메일 양식 (upgrade-72 clr_tpls)
 let sites=[];  // 기관별 확인서 연구의 기관(SITE) 목록 (upgrade-55 study_sites)
 const itemKits=[{study:'GB-CV-2401',type:'GB-Cath 6F',kit:'Visit 1 Kit',sort:0},{study:'GB-CV-2401',type:'GB-Cath 6F',kit:'Visit 2 Kit',sort:1},{study:'GB-CV-2401',type:'GB-Cath 6F',kit:'Unscheduled Kit',sort:2},
   {study:'77242113PSO3002',type:'CVX-200',kit:'Screening',sort:0},{study:'77242113PSO3002',type:'CVX-200',kit:'Week 12',sort:1}];
@@ -720,6 +721,7 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
   kpiSegDb=!!kg;fill(kpiSegs,kg&&kg.length?kg.map(r=>({id:r.id,cust:r.customer_id||'*',k:r.seg,n:r.name,a:r.start_ev,b:r.end_ev,sort:r.sort??100,on:r.active!==false})):SEG_DEFAULT.map(x=>({...x})));
   fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null,away:!!r.away,awayNote:r.away_note||''})));
   fill(customers,cu.map(r=>({id:r.id,name:r.name,short:r.short,color:r.color,owner:r.owner,backups:r.backups||[],customs:r.customs_staff||[],clrTpl:r.clr_tpl||null,selfClear:r.self_clear!==false,deductMode:r.deduct_mode||'type',mailTpl:r.mail_tpl||null,pdbPrefix:r.pdb_prefix||''})));
+  try{clrTpls=(await q(sb.from('clr_tpls').select('*'))).map(r=>({cust:r.customer_id,uid:r.user_id,subj:r.subj||'',body:r.body||'',at:r.updated_at}))}catch(e){clrTpls=[]}
   fill(studies,st.map(r=>({created:r.created_at||null,setupDone:r.setup_done_at||null,no:r.no,cust:r.customer_id,mode:r.deduct_mode||null,issueMode:r.issue_mode||'blanket',prefixes:r.mgmt_prefixes||[],mailTo:r.mail_to||'',mailCc:r.mail_cc||'',aliases:r.aliases||[],siteMode:!!r.site_mode})));
   fill(itemKits,ik.map(r=>({study:r.study,type:r.type_model,kit:r.kit,sort:r.sort||0,aliases:r.aliases||[]})));
   fill(invKits,vk.map(r=>({inv:r.invoice_id,kit:r.kit,qty:r.qty})));
@@ -1511,7 +1513,6 @@ function renderNav(){
   if(can('items'))items.push(btn('items','품목 구성'));
   if(can('log'))items.push(btn('log','차감 이력'));
   if(can('kpi'))items.push(btn('kpi','KPI'));
-  if(can('mtpl')&&mtCusts().length)items.push(btn('mtpl','메일 양식'));
   const adm=ADMIN_MENUS.filter(can);
   if(adm.length){items.push('<div class="grp">관리</div>');adm.forEach(k=>items.push(btn(k,TITLES[k])))}
   document.getElementById('nav').innerHTML=items.join('');
@@ -1610,7 +1611,10 @@ function clrCell(i){const g=clrG(i);if(!g.every(x=>EV.cleared.f(x)))return '';if
 // ── 통관(수리 안내) 메일 양식: 고객사별 (customers.clr_tpl) · 통관담당 · 요건 담당이 「메일 양식」 메뉴에서 고침
 const CLR_TPL_DEF={subj:'',body:'안녕하세요, 관세법인 한주 {담당자}입니다.\n\n아래 건 수입신고 수리 완료되어 안내드립니다.\n\n운송장: {쿠리어} {운송장}\n인보이스: {인보이스}\n수입신고번호: {신고번호}\n수리일시: {수리일시}\n품목:\n{품목}\n\n감사합니다.\n관세법인 한주 {담당자} 드림'};
 const CLR_VARS=[['담당자','보내는 통관담당 이름'],['쿠리어','FedEx · DHL …'],['운송장','운송장 번호'],['인보이스','인보이스 번호'],['신고번호','수입신고번호'],['수리일시','수리 일시'],['품목','연구 · 모델 × 수량 (여러 줄)'],['연구번호','연구번호'],['원래제목','원래 쿠리어 메일 제목']];
-function clrTpl(cid){const t=(cust(cid)||{}).clrTpl||{};return {subj:t.subj||'',body:t.body||CLR_TPL_DEF.body,custom:!!(t.subj||t.body)}}
+function clrTpl(cid,uid){const own=uid?clrTpls.find(x=>x.cust===cid&&x.uid===uid):null;if(own&&(own.subj||own.body))return {subj:own.subj,body:own.body||CLR_TPL_DEF.body,custom:true,src:'mine'};
+  const t=(cust(cid)||{}).clrTpl||{};const c=!!(t.subj||t.body);return {subj:t.subj||'',body:t.body||CLR_TPL_DEF.body,custom:c,src:c?'cust':'def'}}
+const clrSrcName={mine:'본인 양식',cust:'고객사 기본',def:'회사 기본'};
+function canClrTpl(cid,uid){const u=me();return u.role==='admin'||(uid?uid===u.id&&(isCustomsOf(cid)||canEdit(cid)):canEdit(cid))}
 // {이름}을 값으로 바꿈. 값이 비어 「라벨: 」만 남는 줄은 뺌
 function clrFill(str,ctx){return String(str||'').split('\n').map(line=>{let empty=false;const out=line.replace(/\{([^{}]+)\}/g,(m,k)=>{if(!(k in ctx))return m;const v=ctx[k]==null?'':String(ctx[k]);if(!v)empty=true;return v});
     return empty&&/^[^:：]*[:：]\s*$/.test(out.trim())?null:out}).filter(x=>x!==null).join('\n')}
@@ -1623,31 +1627,42 @@ function mailTplCards(cid){const t=mailTpl(cid),ct=clrTpl(cid);const c=cust(cid)
   const first=str=>esc(String(str||'').split('\n').find(x=>x.trim())||'');
   return `<div class="mt-cards">${card('요건 메일','요건 전달',[['제목',esc(t.subj||'기본 (FW:/RE: 원래 제목)')],['표 항목',`${t.cols.length}개 · ${t.cols.slice(0,4).map(k=>esc(MAIL_COL_HEAD[k])).join(', ')}${t.cols.length>4?' …':''}`],['인사말',first(t.greeting)]],reqCustom,
       edReq?`<button class="btn sm pri" data-act="mtplEdit" data-c="${cid}">고치기</button>`:'<span class="muted sm">요건 담당만 고칠 수 있습니다</span>')}
-    ${card('통관 메일','수리 안내',[['제목',esc(ct.subj||'기본 (RE: 원래 쿠리어 메일 제목)')],['본문',first(ct.body)],['첨부','수입신고필증 자동']],ct.custom,
-      edClr?`<button class="btn sm pri" data-act="ctEdit" data-c="${cid}">고치기</button>`:'<span class="muted sm">통관담당 · 요건 담당만 고칠 수 있습니다</span>')}</div>`}
+    ${(()=>{const u=me();const cust0=(cust(cid)||{}).clrTpl||{};const cDef=!!(cust0.subj||cust0.body);const staff=((cust(cid)||{}).customs||[]).map(id=>users.find(x=>x.id===id)).filter(Boolean);
+      const mine=isCustomsOf(cid)||canEdit(cid)?clrTpl(cid,u.id):null;
+      const who=staff.map(x=>{const t=clrTpl(cid,x.id);const own=t.src==='mine';return `<button class="btn sm ${x.id===u.id?'pri':''}" data-act="ctEdit" data-c="${cid}" data-u="${x.id}" title="${x.id===u.id||u.role==='admin'?'열어서 고치기':'보기만 가능'}">${esc(x.name)} <span class="sm" style="opacity:.75">${own?'· 본인 양식':'· 기본'}</span></button>`}).join(' ')||'<span class="muted sm">통관담당이 아직 없습니다</span>';
+      return card('통관 메일','수리 안내 · 담당자별',[['보내는 양식',mine?`<b>${esc(clrSrcName[mine.src])}</b> <span class="muted">(내가 보낼 때)</span>`:'보내는 담당자 본인 양식 → 없으면 고객사 기본'],['고객사 기본',cDef?esc(cust0.subj||String(cust0.body||'').split('\n')[0]):'회사 기본 문구'],['담당자별',`<span style="white-space:normal">${who}</span>`]],cDef,
+        `<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">${canEdit(cid)?`<button class="btn sm" data-act="ctEdit" data-c="${cid}" data-u="">고객사 기본 고치기</button>`:''}${mine?`<button class="btn sm pri" data-act="ctEdit" data-c="${cid}" data-u="${u.id}">내 양식 고치기</button>`:''}</div>`)})()}</div>`}
 function vMailTpl(){const cs=mtCusts();if(!cs.length)return header('메일 양식')+'<div class="empty">담당하는 고객사가 없습니다. 요건 담당이나 통관담당으로 지정되면 여기서 메일 양식을 고칠 수 있습니다.</div>';
   return header('메일 양식')+`<p class="lead" style="margin:0 0 12px">고객사마다 「요건 메일」과 「통관 메일(수리 안내)」 양식을 정합니다. 「고치기」를 누르면 상세 항목과 미리보기가 열립니다.</p>
   ${cs.map(c=>`<div class="panel"><h2 style="margin-bottom:10px">${CB(c.id,true)}</h2>${mailTplCards(c.id)}</div>`).join('')}`}
-function ctForm(cid){const c=cust(cid);if(!c)return;const t=clrTpl(cid);const ed=canEdit(cid)||isCustomsOf(cid);S.mtSel=cid;
-  openModal(`<h3>통관 메일 양식 (수리 안내) · ${esc(c.name)}</h3>
-  <p class="note" style="margin:0 0 8px">받는 사람(원래 쿠리어 메일 보낸 사람) · 참조(그룹메일 + 연구 담당) · 필증 첨부는 자동입니다.</p>
+function ctForm(cid,uid){const c=cust(cid);if(!c)return;uid=uid||'';const ed=canClrTpl(cid,uid);S.mtSel=cid;S.ctUid=uid;
+  const own=uid?clrTpls.find(x=>x.cust===cid&&x.uid===uid):null;const base=clrTpl(cid,'');const t=uid?(own&&(own.subj||own.body)?{subj:own.subj,body:own.body||CLR_TPL_DEF.body}:base):base;
+  const nm=uid?((users.find(x=>x.id===uid)||{}).name||'담당자'):'';
+  const title=uid?`${esc(nm)} 님의 통관 메일 양식`:'고객사 기본 통관 메일 양식';
+  const note=uid?(ed?(own?'이 담당자가 수리 안내를 보낼 때 이 양식으로 나갑니다.':'아직 본인 양식이 없어 고객사 기본이 채워져 있습니다. 고쳐서 저장하면 본인 양식이 됩니다.'):`<b>다른 담당자의 양식입니다 · 보기만 가능합니다.</b> ${own?'':'(본인 양식 없음 · 고객사 기본 사용)'}`)
+    :(ed?'담당자에게 본인 양식이 없을 때 쓰는 이 고객사 기본 양식입니다.':'<b>고객사 기본 양식 · 보기만 가능합니다.</b> (요건 담당 · 관리자만 고칠 수 있음)');
+  openModal(`<h3>${title} · ${esc(c.name)}</h3>
+  <p class="note" style="margin:0 0 8px">${note} 받는 사람 · 참조 · 필증 첨부는 자동입니다.</p>
   <div class="form" style="grid-template-columns:1fr">
     <label>제목 <span class="muted sm">(비우면 「RE: 원래 쿠리어 메일 제목」 — 원래 메일에 회신으로 이어짐)</span><input id="ctSubj" value="${esc(t.subj)}" placeholder="RE: {원래제목}" onfocus="window.__ctLast='ctSubj'" ${ed?'':'disabled'} data-live="1" data-chg="ctPrev" data-c="${cid}"></label>
     <label>본문<textarea id="ctBody" rows="12" style="width:100%;font-family:inherit" onfocus="window.__ctLast='ctBody'" ${ed?'':'disabled'} data-live="1" data-chg="ctPrev" data-c="${cid}">${esc(t.body)}</textarea></label>
-    <div class="sm"><span class="muted">넣을 수 있는 값 (누르면 커서 자리에):</span> ${CLR_VARS.map(([k,d])=>`<button class="btn sm" data-act="ctVar" data-v="${k}" title="${esc(d)}" ${ed?'':'disabled'}>{${k}}</button>`).join(' ')}<p class="muted sm" style="margin:4px 0 0">값이 없는 건은 「인보이스: 」처럼 라벨만 남는 줄을 자동으로 뺍니다.</p></div></div>
+    ${ed?`<div class="sm"><span class="muted">넣을 수 있는 값 (누르면 커서 자리에):</span> ${CLR_VARS.map(([k,d])=>`<button class="btn sm" data-act="ctVar" data-v="${k}" title="${esc(d)}">{${k}}</button>`).join(' ')}<p class="muted sm" style="margin:4px 0 0">값이 없는 건은 「인보이스: 」처럼 라벨만 남는 줄을 자동으로 뺍니다.</p></div>`:''}</div>
   <div class="note" style="margin:8px 0 4px">미리보기 · 최근 수리 건 기준</div>
   <div id="ctPrevBox" style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff;white-space:pre-wrap;max-height:34vh;overflow:auto"></div>
-  <div class="bar" style="margin-top:10px">${ed?`<button class="btn" data-act="ctReset" data-c="${cid}">회사 기본으로</button>`:''}<span class="grow"></span><button class="btn" data-act="close">${ed?'취소':'닫기'}</button>${ed?`<button class="btn pri" data-act="ctSave" data-c="${cid}">저장</button>`:''}</div>`,'wide');ctPrev(cid)}
-function ctCtx(cid){const i=invoices.filter(x=>x.cust===cid&&EV.cleared.f(x)).sort((a,b)=>String(EV.cleared.f(b)).localeCompare(String(EV.cleared.f(a))))[0];const snd=clrSender(cid);const nm=(isCustomsOf(cid)?me().name:(snd?snd.name:me().name));
+  <div class="bar" style="margin-top:10px">${ed&&(uid?own:base.custom)?`<button class="btn" data-act="ctReset" data-c="${cid}" data-u="${uid}">${uid?'본인 양식 지우기 (고객사 기본 사용)':'회사 기본으로'}</button>`:''}<span class="grow"></span><button class="btn" data-act="close">${ed?'취소':'닫기'}</button>${ed?`<button class="btn pri" data-act="ctSave" data-c="${cid}" data-u="${uid}">저장</button>`:''}</div>`,'wide');ctPrev(cid)}
+function ctCtx(cid){const i=invoices.filter(x=>x.cust===cid&&EV.cleared.f(x)).sort((a,b)=>String(EV.cleared.f(b)).localeCompare(String(EV.cleared.f(a))))[0];const snd=clrSender(cid);const nm=S.ctUid?((users.find(x=>x.id===S.ctUid)||{}).name||me().name):(isCustomsOf(cid)?me().name:(snd?snd.name:me().name));
   if(!i)return {담당자:nm,쿠리어:'FedEx',운송장:'5466 5893 0000',인보이스:'C-8800000',신고번호:'41381-26-000000M',수리일시:'12-17 10:30',품목:'- STUDY · Box containing vials (type 2i) × 5',연구번호:'STUDY',원래제목:'[FedEx] 수입 통관 정보 제출 안내 – AWB # 546658930000'};
   const g=clrG(i);const at=g.map(x=>EV.cleared.f(x)).filter(Boolean).sort().pop();
   return {담당자:nm,쿠리어:i.carrier||'',운송장:fmtAwb(i.bl)||'',인보이스:i.parsed&&i.inv&&i.inv!=='(판독 전)'?i.inv:'',신고번호:i.declNo||'',수리일시:at?fdt(at):'',품목:g.map(x=>`- ${x.study?x.study+' · ':''}${x.model||''}${x.qty!=null?' × '+x.qty:''}`).join('\n'),연구번호:[...new Set(g.map(x=>x.study).filter(Boolean))].join(', '),원래제목:i.subject||''}}
 function ctPrev(cid){const box=document.getElementById('ctPrevBox');if(!box)return;const sj=document.getElementById('ctSubj').value.trim(),bd=document.getElementById('ctBody').value;const ctx=ctCtx(cid);
   const subj=sj?clrFill(sj,ctx):(ctx.원래제목?'RE: '+ctx.원래제목:'RE: (원래 쿠리어 메일 제목)');box.innerHTML=`<div class="sm" style="margin-bottom:8px;white-space:normal"><b>제목</b> ${esc(subj)}</div>${esc(clrFill(bd,ctx))}`}
-async function ctSave(cid,reset){const c=cust(cid);let v=null;if(!reset){const sj=document.getElementById('ctSubj').value.trim(),bd=document.getElementById('ctBody').value.replace(/\s+$/,'');v=(sj||bd!==CLR_TPL_DEF.body)?{subj:sj,body:bd}:null}
-  if(reset&&!confirm('이 고객사 통관 메일 양식을 회사 기본으로 되돌릴까요?'))return;
-  try{if(DB)await q(sb.rpc('set_clr_tpl',{p_cust:cid,p_tpl:v}));c.clrTpl=v;closeModal();toast(reset?'회사 기본 양식으로 되돌렸습니다':'통관 메일 양식을 저장했습니다');render()}
-  catch(e){toast('저장하지 못했습니다: '+(/set_clr_tpl|function/i.test(e.message)?'upgrade-70.sql을 먼저 실행해 주세요':e.message))}}
+async function ctSave(cid,reset,uid){uid=uid||'';const c=cust(cid);let v=null;
+  if(!reset){const sj=document.getElementById('ctSubj').value.trim(),bd=document.getElementById('ctBody').value.replace(/\s+$/,'');v=uid?{subj:sj,body:bd}:((sj||bd!==CLR_TPL_DEF.body)?{subj:sj,body:bd}:null)}
+  if(reset&&!confirm(uid?'본인 양식을 지우고 고객사 기본 양식으로 보낼까요?':'이 고객사 기본 양식을 회사 기본으로 되돌릴까요?'))return;
+  try{if(uid){if(DB)await q(sb.rpc('set_clr_tpl_user',{p_cust:cid,p_user:uid,p_tpl:v}));clrTpls=clrTpls.filter(x=>!(x.cust===cid&&x.uid===uid));if(v)clrTpls.push({cust:cid,uid,subj:v.subj,body:v.body,at:new Date().toISOString()})}
+    else{if(DB)await q(sb.rpc('set_clr_tpl',{p_cust:cid,p_tpl:v}));c.clrTpl=v}
+    closeModal();toast(reset?(uid?'본인 양식을 지웠습니다 · 고객사 기본으로 보냅니다':'회사 기본 양식으로 되돌렸습니다'):'통관 메일 양식을 저장했습니다');render()}
+  catch(e){toast('저장하지 못했습니다: '+(/set_clr_tpl/i.test(e.message)&&/function|exist/i.test(e.message)?'upgrade-72.sql을 먼저 실행해 주세요':e.message))}}
 function clrOpen(id){const i=invoices.find(x=>x.id===+id);if(!i)return;const g=clrG(i).slice().sort((a,b)=>a.id-b.id);const c=cust(i.cust)||{};
   const snd=clrSender(i.cust);const u=me();
   const split=v=>String(v||'').split(/[,;\s]+/).map(x=>x.trim().replace(/^<|>$/g,'')).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
@@ -1664,7 +1679,7 @@ function clrOpen(id){const i=invoices.find(x=>x.id===+id);if(!i)return;const g=c
   const lines=g.map(x=>`- ${x.study?x.study+' · ':''}${x.model||''}${x.qty!=null?' × '+x.qty:''}`).join('\n');
   const nm=snd?snd.name:u.name;
   const ctx={담당자:nm,쿠리어:i.carrier||'',운송장:fmtAwb(i.bl)||'',인보이스:i.parsed&&i.inv&&i.inv!=='(판독 전)'?i.inv:'',신고번호:i.declNo||'',수리일시:clrAt?fdt(clrAt):'',품목:lines,연구번호:sts.map(x=>x.no).join(', '),원래제목:subj0};
-  const ct=clrTpl(i.cust);const body=clrFill(ct.body,ctx);const subjT=ct.subj?clrFill(ct.subj,ctx):'';
+  const ct=clrTpl(i.cust,isCustomsOf(i.cust)?u.id:(snd&&snd.id));const body=clrFill(ct.body,ctx);const subjT=ct.subj?clrFill(ct.subj,ctx):'';
   openModal(`<h3>수리 완료 안내 보내기 <span class="muted sm mono">${esc(i.carrier||'')} ${esc(fmtAwb(i.bl)||'')}</span></h3>
   <p class="note" style="margin:0">${snd?`보내는 사람: <b>${esc(snd.name)}</b> &lt;${esc(snd.email||'')}&gt; (통관담당) · 그 PC의 Outlook에서 원래 쿠리어 메일에 회신으로 1분 안에 보냅니다. 원래 메일이 그 Outlook에 없으면 같은 제목의 새 메일로 보냅니다.`:`<span style="color:var(--crit)">${esc(c.name||i.cust)} 고객사에 통관담당이 정해져 있지 않습니다. 고객사 관리에서 통관담당을 먼저 지정해 주세요.</span>`}</p>
   <p class="note sm" style="margin:0">첨부: ${g.some(x=>x.declPdf)?'<b>📄 수입신고필증</b> (자동 첨부)':'<span style="color:var(--warn)">수입신고필증 없음</span> · 「필증 PDF 올리기」로 붙이면 보낼 때 자동 첨부됩니다'}</p>
@@ -1762,9 +1777,9 @@ function todoStageG(g){return g.map(todoStage).sort((a,b)=>TODO_ORD[a]-TODO_ORD[
 const TODO_DK=[['rcv','수신일',i=>i.received],['arr','입항일',i=>EV.arrived.f(i)],['decl','신고일',i=>EV.declared.f(i)],['clr','수리일',i=>EV.cleared.f(i)]];
 const dayOf=v=>{if(!v)return '';const t=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;const d=new Date(t);return isNaN(d)?t.slice(0,10):ymd(d)};
 function vTodo(){
-  const u=me();const ro=u.role==='viewer';const since=todoSince();const show=({done:'clr'})[S.todoShow]||S.todoShow||'prog';const tab=ro?'flow':(S.todoTab||'list');
+  const u=me();const ro=u.role==='viewer';const since=(()=>{const d=new Date(NOW);d.setHours(0,0,0,0);d.setDate(d.getDate()-29);return d})();const show='prog';const tab=ro?'flow':(S.todoTab||'list');
   const inPeriod=i=>!since||new Date(i.received)>=since;
-  const base0=invoices.filter(i=>live(i)&&inScope(i.cust)&&inMyScope(i)&&(!S.cust||i.cust===S.cust));
+  const base0=invoices.filter(i=>live(i)&&inScope(i.cust)&&(!S.cust||i.cust===S.cust));
   const tc=S.todoCat||'all';const inCat=i=>tc==='all'||(tc==='device'?['device','none'].includes(catOf(i)):catOf(i)===tc);
   const base=base0.filter(inCat);
   const cchip=(k,l)=>{const n=base0.filter(i=>needsAction(i)&&(k==='all'||(k==='device'?['device','none'].includes(catOf(i)):catOf(i)===k))).length;return `<button class="chip ${tc===k?'on':''}" data-act="todoCat" data-k="${k}">${l} <span class="muted">${n}</span></button>`};
@@ -1779,18 +1794,19 @@ function vTodo(){
     inv:i=>i.parsed&&has(i.inv),proto:i=>has(i.docProto)||has((routeOf(i)||{}).name)};
   const hit=i=>QF==='all'?Object.values(F).some(f=>f(i)):F[QF](i);
   // 날짜 검색: 수신·입항·신고·수리일 기준 (기간 칩과 상관없이)
-  const DK=S.todoDK||'arr',D1=S.todoD1||'',D2=S.todoD2||'';const dOn=!!(D1||D2);const dF=(TODO_DK.find(x=>x[0]===DK)||TODO_DK[1])[2];
+  const DK=S.todoDK||'rcv',D1=S.todoD1||'',D2=S.todoD2||'';const dOn=!!(D1||D2);const dF=(TODO_DK.find(x=>x[0]===DK)||TODO_DK[1])[2];
   const inD=i=>{const v=dayOf(dF(i));return !!v&&(!D1||v>=D1)&&(!D2||v<=D2)};
   const wide=Q||dOn;const sOk=i=>(!Q||hit(i))&&(!dOn||inD(i));
   const sDone=wide?base.filter(i=>!needsAction(i)&&sOk(i)):done,sPend=wide?pend.filter(sOk):pend;
-  const ST=S.todoSt||'all';
+  const ST=['all','prog','iss'].includes(S.todoSt)||TODO_ST.some(x=>x[0]===S.todoSt)?S.todoSt:'prog';
   const gkey=i=>i.bl?`${i.carrier}|${i.bl}|${i.cust}`:'#'+i.id;
   const pool=sPend.concat(sDone);const gst=new Map();{const m=new Map();pool.forEach(i=>{const k=gkey(i);if(!m.has(k))m.set(k,[]);m.get(k).push(i)});m.forEach((g,k)=>gst.set(k,todoStageG(g)))}
   const stN=k=>[...gst.values()].filter(v=>v===k).length;
   // 수리 완료 건: 기본(진행 중)에서는 숨기고, 오늘 수리된 건만 ✓로 남김. 검색·날짜 검색 중이면 모두 보임
   const today=ymd(NOW);const gClr=i=>gst.get(gkey(i))==='done';const clrToday=i=>dayOf(EV.cleared.f(i))===today;
   const prog=pool.filter(i=>!gClr(i)||clrToday(i)),clrL=pool.filter(gClr),issL=pool.filter(i=>!!issOf(i));
-  const list=ST!=='all'?pool.filter(i=>gst.get(gkey(i))===ST):show==='clr'?clrL:show==='iss'?issL:show==='todo'?sPend:show==='all'||wide?pool:prog;
+  const list=ST==='prog'?(wide?pool.filter(i=>!gClr(i)||clrToday(i)||Q):prog):ST==='all'?pool:ST==='iss'?issL:pool.filter(i=>gst.get(gkey(i))===ST);
+  const gN=a=>new Set(a.map(gkey)).size;
   const scope=(u.role==='admin'||u.role==='staff')?`<button class="chip ${S.todoScope==='mine'?'on':''}" data-act="scope" data-s="mine">내 담당</button><button class="chip ${S.todoScope==='all'?'on':''}" data-act="scope" data-s="all">전체</button>`:'';
   const nD=S.todoDays??7;const dchip=(n,l)=>`<button class="chip ${nD===n?'on':''}" data-act="todoDays" data-n="${n}">${l}</button>`;
   const schip=(k,l,n)=>`<button class="chip ${show===k?'on':''}" data-act="todoShow" data-s="${k}">${l} <span class="muted">${n}</span></button>`;
@@ -1825,20 +1841,21 @@ function vTodo(){
     <td class="mono">${cgCell(i)}</td></tr>`};
   const rows=groups.map(grow).join('');
   const QFS=[['all','전체 항목'],['bl','B/L · 운송장'],['study','연구번호'],['model','모델 · 품명'],['consignee','병원 · 발송처'],['decl','수입신고번호'],['doc','면제확인서 발급번호'],['inv','인보이스 번호'],['proto','Protocol · 전달 담당']];
-  const stBar=`<div class="bar" style="margin:0 0 8px;flex-wrap:wrap"><span class="muted sm">진행 상태</span><button class="chip ${ST==='all'?'on':''}" data-act="todoSt" data-k="all">전체 <span class="muted">${gst.size}</span></button>${TODO_ST.map(([k,l])=>`<button class="chip ${ST===k?'on':''}" data-act="todoSt" data-k="${k}">${l} <span class="muted">${stN(k)}</span></button>`).join('')}${ST!=='all'?'<span class="muted sm">· 운송장 단위 (품목이 여럿이면 가장 덜 진행된 품목 기준) · 「모두/처리할 일/완료」 대신 적용</span>':''}</div>`;
-  const dBar=`<div class="bar" style="margin:0 0 10px;flex-wrap:wrap"><span class="muted sm">날짜로 찾기</span><select data-chg="todoDK" aria-label="날짜 기준" style="width:auto">${TODO_DK.map(([k,l])=>`<option value="${k}" ${DK===k?'selected':''}>${l}</option>`).join('')}</select>
+  const qOn=n=>{const t=new Date(NOW);let a,b=ymd(t);if(n===-1){t.setDate(t.getDate()-1);a=b=ymd(t)}else if(n===0)a=b;else{const f=new Date(NOW);f.setDate(f.getDate()-(n-1));a=ymd(f)}return D1===a&&D2===b};
+  const stC=(k,l,n)=>`<button class="chip ${ST===k?'on':''}" data-act="todoSt" data-k="${k}">${l} <span class="muted">${n}</span></button>`;
+  const stBar=`<div class="bar tf-row"><span class="tf-l">진행 상태</span>${stC('prog','진행 중',gN(prog))}<span class="tf-sep"></span>${TODO_ST.map(([k,l])=>stC(k,l,stN(k))).join('')}${issL.length?stC('iss','발급 중',gN(issL)):''}<span class="tf-sep"></span>${stC('all','전체',gst.size)}</div>`;
+  const dBar=`<div class="bar tf-row"><span class="tf-l">날짜</span><select data-chg="todoDK" aria-label="날짜 기준" style="width:auto">${TODO_DK.map(([k,l])=>`<option value="${k}" ${DK===k?'selected':''}>${l}</option>`).join('')}</select>
     <input type="date" data-chg="todoD1" value="${esc(D1)}" aria-label="시작일" style="width:auto"> ~ <input type="date" data-chg="todoD2" value="${esc(D2)}" aria-label="종료일" style="width:auto">
-    <button class="chip" data-act="todoDQ" data-n="0">오늘</button><button class="chip" data-act="todoDQ" data-n="-1">어제</button><button class="chip" data-act="todoDQ" data-n="7">최근 7일</button>
+    <button class="chip ${qOn(0)?'on':''}" data-act="todoDQ" data-n="0">오늘</button><button class="chip ${qOn(-1)?'on':''}" data-act="todoDQ" data-n="-1">어제</button><button class="chip ${qOn(7)?'on':''}" data-act="todoDQ" data-n="7">최근 7일</button><button class="chip ${qOn(30)?'on':''}" data-act="todoDQ" data-n="30">최근 30일</button>
     ${dOn?`<span class="muted">${esc((TODO_DK.find(x=>x[0]===DK)||[])[1])} ${esc(D1||'처음')} ~ ${esc(D2||'오늘')} · ${new Set(list.map(gkey)).size}건 · 기간과 상관없이 찾습니다</span> <button class="btn sm" data-act="todoDClear">날짜 지우기</button>`:''}</div>`;
-  const search=`<div class="bar" style="margin:0 0 10px"><select data-chg="todoQF" aria-label="검색 항목" style="width:auto">${QFS.map(([k,l])=>`<option value="${k}" ${QF===k?'selected':''}>${l}</option>`).join('')}</select><input id="todoQ" type="search" data-chg="todoQ" data-live="1" value="${esc(S.todoQ||'')}" placeholder="검색어 입력 · ${esc((QFS.find(x=>x[0]===QF)||QFS[0])[1])}" aria-label="검색어" style="flex:1;min-width:0;max-width:420px">${Q?`<span class="muted">「${esc(Q)}」 검색 결과 ${list.length}건 · 기간과 상관없이 찾습니다</span> <button class="btn sm" data-act="todoQClear">검색 지우기</button>`:''}</div>`;
+  const search=`<div class="bar tf-row"><span class="tf-l">검색</span><select data-chg="todoQF" aria-label="검색 항목" style="width:auto">${QFS.map(([k,l])=>`<option value="${k}" ${QF===k?'selected':''}>${l}</option>`).join('')}</select><input id="todoQ" type="search" data-chg="todoQ" data-live="1" value="${esc(S.todoQ||'')}" placeholder="검색어 입력 · ${esc((QFS.find(x=>x[0]===QF)||QFS[0])[1])}" aria-label="검색어" style="flex:1;min-width:0;max-width:420px">${Q?`<span class="muted">「${esc(Q)}」 검색 결과 ${list.length}건 · 기간과 상관없이 찾습니다</span> <button class="btn sm" data-act="todoQClear">검색 지우기</button>`:''}</div>`;
   const pl=since&&!(START&&since<new Date(START+'T00:00:00'))?`${fdt(iso(since)).slice(0,5)}부터 오늘까지`:START?`운영 시작일(${START.slice(5)})부터 오늘까지`:'전체 기간';
   return header('할 일',ro?`<span class="muted sm">조회 전용 · 진행 단계 · 리드타임</span> ${DB?'<button class="btn" data-act="declUp" title="엔컴에서 저장한 수입신고필증 PDF를 올리면 운송장 번호·신고번호로 찾아 붙입니다">필증 PDF 올리기</button> ':''}<button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`:`${pdbBtn()}${!isClient()?'<button class="btn" data-act="xlOpen" title="할 일 목록을 고객사가 관리하는 엑셀(JANSSEN Import Data List · ROCHE SCHEDULE) 열 순서로 복사해 이어 붙입니다">고객사 엑셀에 이어 쓰기</button> ':''}<button class="btn" data-act="cgAll" ${S.cgBusy?'disabled':''} title="미처리 건의 입항·신고·수리 일자를 유니패스에서 가져옵니다">${S.cgBusy?'유니패스 조회 중…':'입항·수리 유니패스 조회'}</button>`+(DB&&!isClient()?` <button class="btn" data-act="declUp" title="엔컴에서 저장한 수입신고필증 PDF를 올리면 운송장 번호·신고번호로 찾아 붙입니다 (여러 개 한꺼번에)">필증 PDF 올리기</button> <button class="btn" data-act="manInv" title="메일로 들어오지 않은 운송장(예: 시스템 전에 도착해 보류된 지난 건)을 직접 만들어 판독 · 차감 · 요건 전달을 이어 갑니다">+ 운송장 직접 등록</button>`:'')+(DB?'':` <button class="btn" data-act="newmail">새 인보이스 메일 받기</button>`))+
-  `${issNotice()}<div class="bar">${scope}${scope?'<span style="width:8px"></span>':''}${custChips()}</div>
-  <div class="bar">${dchip(1,'오늘')}${dchip(7,'최근 7일')}${dchip(30,'최근 30일')}${dchip(0,START?'시작일부터':'전체')}<span style="width:12px"></span>${schip('prog','진행 중',prog.length)}${schip('todo','처리할 일',pend.length)}${issL.length?schip('iss','발급 중',issL.length):''}${schip('clr','수리 완료',clrL.length)}${schip('all','모두',pool.length)}</div>
+  `${issNotice()}<div class="panel tf"><div class="bar tf-row">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<span class="tf-sep"></span><span class="tf-l">업무</span>${cchip('all','전체')}${cchip('device','의료기기 요건')}${cchip('forward','담당자 전달')}${cchip('drug','임상의약품')}${base0.some(i=>['radio','elec'].includes(catOf(i)))?cchip('radio','전파')+cchip('elec','전기'):''}</div>
+  ${search}${dBar}${stBar}</div>
   <div class="tabs" role="tablist">${ro?'':`<button role="tab" class="tab ${tab==='list'?'on':''}" data-act="todoTab" data-t="list" aria-selected="${tab==='list'}">할 일 목록</button>`}<button role="tab" class="tab ${tab==='flow'?'on':''}" data-act="todoTab" data-t="flow" aria-selected="${tab==='flow'}">진행 단계 · 리드타임</button></div>
-  <div class="bar"><span class="muted sm">업무 구분</span>${cchip('all','전체')}${cchip('device','의료기기 요건')}${cchip('forward','담당자 전달')}${cchip('drug','임상의약품')}${base0.some(i=>['radio','elec'].includes(catOf(i)))?cchip('radio','전파')+cchip('elec','전기'):''}</div>
-  <div class="panel"><p class="lead"><b>${pl}</b> 받은 인보이스, 최근 순. <b>운송장 번호를 누르면</b> 진행 현황과 상세가 열립니다. <b>진행 중</b>에는 수리 전인 건만 보이고, 오늘 수리된 건은 ✓로 하루만 남습니다. 지난 수리 완료 건은 「수리 완료」 칩이나 검색으로 찾을 수 있습니다. 기간 전에 받은 미처리 건도 함께 보입니다.${old?` <span style="color:var(--warn)">(기간 전부터 미처리 ${old}건)</span>`:''}</p>
-  ${search}${dBar}${stBar}${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">처리할 일 <b style="color:var(--fg)">${pend.length}</b>건 · 완료 ${done.length}건${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`${extBar(list)}<table class="todo-t"><thead><tr><th>${extAllBox(list)}수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='clr'?'이 기간에 수리 완료된 건이 없습니다.':show==='prog'?'진행 중인 건이 없습니다. 지난 건은 「수리 완료」·「모두」에서 볼 수 있습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='clr'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
+  <div class="panel">
+  ${list.length?`<div class="bar" style="margin:0 0 8px"><span class="muted">${gN(list)}건 · 처리할 일 <b style="color:var(--fg)">${pend.length}</b>줄 · 완료 ${done.length}줄${nW?` · <span style="color:var(--warn)">확인 필요 ${nW}건</span>`:''}</span></div><div class="tw">${tab==='flow'?flowTable(sorted):`${extBar(list)}<table class="todo-t"><thead><tr><th>${extAllBox(list)}수신</th><th>고객사</th><th>운송장</th><th>연구번호 · 품목 × 수량</th><th>상태</th><th>다음 할 일</th><th>입항 · 통관 (유니패스)</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`:`<div class="empty">${dOn&&!Q?'그 날짜에 해당하는 건이 없습니다. 기준(입항·신고·수리)이나 날짜를 바꿔 보세요. 입항·신고·수리일은 유니패스 조회 뒤에 채워집니다.':ST!=='all'?'이 상태의 건이 없습니다.':Q?'검색 결과가 없습니다. 번호를 다시 확인하거나 위에서 고객사·「모두」를 고르세요.':show==='clr'?'이 기간에 수리 완료된 건이 없습니다.':show==='prog'?'진행 중인 건이 없습니다. 지난 건은 「수리 완료」·「모두」에서 볼 수 있습니다.':'처리할 일이 없습니다.'}${DB||Q||show==='clr'?'':' 「새 인보이스 메일 받기」로 메일 수신을 시험해 볼 수 있습니다.'}</div>`}</div>`}
 
 function vFlow(){
   const list=invoices.filter(i=>inScope(i.cust)&&i.parsed).sort((a,b)=>b.received.localeCompare(a.received));
@@ -2310,7 +2327,7 @@ Object.assign(KITACT,{
       catch(e){r.why=/link_decl_doc|function/i.test(e.message)?'upgrade-65.sql을 먼저 실행해 주세요':e.message}
       r.up=false;declModal()}
     S.declBusy=false;await loadAll();render();declModal();const ok=Q.filter(r=>r.done).length;toast(`수입신고필증 ${ok}개를 올렸습니다${ok<Q.length?` · ${Q.length-ok}개 실패`:''}`)}});
-Object.assign(KITACT,{ctEdit:d=>ctForm(d.c),mtGo:d=>ctForm(d.c),mtSel:d=>{S.mtSel=d.c;render()},mtTab:d=>{S.mtTab=d.v;render()},ctSave:d=>ctSave(d.c),ctReset:d=>ctSave(d.c,true),
+Object.assign(KITACT,{ctEdit:d=>ctForm(d.c,d.u),mtGo:d=>ctForm(d.c,me().id),mtSel:d=>{S.mtSel=d.c;render()},mtTab:d=>{S.mtTab=d.v;render()},ctSave:d=>ctSave(d.c,false,d.u),ctReset:d=>ctSave(d.c,true,d.u),
   ctVar:d=>{const el=document.getElementById(window.__ctLast==='ctSubj'?'ctSubj':'ctBody');if(!el||el.disabled)return;const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;const t='{'+d.v+'}';el.value=el.value.slice(0,a)+t+el.value.slice(b);el.focus();el.selectionStart=el.selectionEnd=a+t.length;ctPrev(S.mtSel||(mtCusts()[0]||{}).id)}});
 Object.assign(KITACT,{evid:d=>openEvidence(invoices.find(x=>x.id===+d.id)),ocrText:d=>openOcr(invoices.find(x=>x.id===+d.id)),
   evGo:d=>{const b=document.getElementById('evb'+d.n);if(!b)return;const c=b.closest('.ev-pages');if(c&&c.scrollHeight>c.clientHeight+4)c.scrollTo({top:b.getBoundingClientRect().top-c.getBoundingClientRect().top+c.scrollTop-c.clientHeight/3,behavior:'smooth'});b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}});
@@ -3304,8 +3321,8 @@ function vPerms(){
   <p class="note" style="margin-top:10px">데이터 범위: 관리자는 전체, 담당자는 전체 조회에 담당 고객사만 수정, 조회 전용은 조회만, 고객사 사용자는 소속 고객사 건만 조회합니다. 고객사 화면에서는 판독 신뢰도와 원본 메일 같은 내부 정보를 숨깁니다.</p></div>
   <div class="panel"><h2>권한 변경 이력</h2><div class="tw"><table><thead><tr><th>일시</th><th>변경자</th><th>내용</th></tr></thead><tbody>${audit.map(a=>`<tr><td class="mono">${fdt(a.t)}</td><td>${esc(a.who)}</td><td class="wrap">${esc(a.what)}</td></tr>`).join('')}</tbody></table></div></div>`}
 function vCustomers(){const owners=users.filter(u=>u.role==='admin'||u.role==='staff');
-  const segName=k=>((kpiSegs.find(s=>s.k===k)||{}).n||k);const cs=customers;if(!cs.length)return header('고객사 관리')+'<div class="empty">고객사가 없습니다.</div>';
-  const sel=cs.find(c=>c.id===S.cmSel)||cs[0];const cid=sel.id;const ed=canEdit(cid);const gms=mailboxes.filter(m=>m.cust===cid).map(m=>m.addr);const grp=gms[0]||'';
+  const segName=k=>((kpiSegs.find(s=>s.k===k)||{}).n||k);const cs=me().role==='admin'?customers:mtCusts();if(!cs.length)return header('고객사 관리')+`<div class="empty">${me().role==='admin'?'고객사가 없습니다.':'담당하는 고객사가 없습니다. 요건 담당이나 통관담당으로 지정되면 여기서 메일 양식 등을 볼 수 있습니다.'}</div>`;
+  const sel=cs.find(c=>c.id===S.cmSel)||cs[0];const cid=sel.id;const ed=me().role==='admin'&&canEdit(cid);const gms=mailboxes.filter(m=>m.cust===cid).map(m=>m.addr);const grp=gms[0]||'';
   const st=studies.filter(x=>x.cust===cid);const rs=routes.filter(r=>r.cust===cid);const t=mailTpl(cid);const ccN=st.filter(x=>x.mailCc||x.mailTo).length;
   const custom=!!(sel.mailTpl&&(sel.mailTpl.subj||sel.mailTpl.greeting||sel.mailTpl.ref||sel.mailTpl.head||sel.mailTpl.cols));
   const card=c=>{const n=studies.filter(x=>x.cust===c.id).length,r=routes.filter(x=>x.cust===c.id).length;return `<button class="cm-card${c.id===cid?' on':''}" data-act="cmSel" data-c="${c.id}">${CB(c.id,true)}<span class="muted sm">연구 ${n} · 전달 담당 ${r}</span><span class="muted sm mono">${esc((mailboxes.find(m=>m.cust===c.id)||{}).addr||'그룹 메일 없음')}</span></button>`};
@@ -3338,7 +3355,7 @@ function vCustomers(){const owners=users.filter(u=>u.role==='admin'||u.role==='s
   ${sec('부서 · 전달 담당 (CRO)','요건은 다른 부서가 챙기고 우리는 통관만 하는 건의 담당입니다. 담당의 연구번호·자동 분류 단어가 맞으면 자동으로 「전달 대기」가 되고, 담당자에게 메일을 보냅니다.',
     rs.length?`<div class="tw"><table><thead><tr><th>담당</th><th>받는 사람</th><th>참조</th><th>연구번호 · Protocol</th><th>자동 분류 단어</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.name)}</b>${r.active?'':' <span class="pill p-n">사용 안 함</span>'}</td><td class="sm">${esc(r.to||'')||'<span style="color:var(--warn)">없음</span>'}</td><td class="sm">${esc(r.cc||'—')}</td><td class="mono sm">${esc(r.protocols.join(', ')||'—')}</td><td class="sm">${esc(r.keywords.join(', ')||'—')}</td><td>${ed?`<button class="btn sm" data-act="rtEdit" data-r="${r.id}">고치기</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted sm">등록된 전달 담당이 없습니다. IQVIA·PAREXEL·ICON처럼 다른 부서가 요건을 챙기는 연구가 있으면 추가하세요.</div>',
     ed?`<button class="btn sm" data-act="rtAdd" data-c="${cid}">+ 전달 담당 추가</button>`:'')}
-  ${sec('KPI 기준','구간마다 시작·끝 시점과 기준 영업일을 정합니다. 회사 기본 구간에 이 고객사 구간이 더해지고, 회사 기본 구간도 이 고객사만 고치거나 끌 수 있습니다.',
+  ${me().role!=='admin'?'':sec('KPI 기준','구간마다 시작·끝 시점과 기준 영업일을 정합니다. 회사 기본 구간에 이 고객사 구간이 더해지고, 회사 기본 구간도 이 고객사만 고치거나 끌 수 있습니다.',
     `<div class="tw"><table><thead><tr><th>구간</th><th>시작 → 끝</th><th class="num">기준 영업일</th><th>구분</th><th></th></tr></thead><tbody>${segsFor(cid,true).map(g=>{const st=stdFor(cid,g.k);
       return `<tr class="${g.on?'':'muted'}"><td><b>${esc(g.n)}</b>${g.on?'':' <span class="pill p-n">사용 안 함</span>'}</td><td class="sm">${esc((EV[g.a]||{}).n||g.a)} → ${esc((EV[g.b]||{}).n||g.b)}${segLive(g)?'':' <span class="pill p-w">측정값 추후 연결</span>'}</td>
       <td class="num mono">${st?st.days:'—'}${st&&st.cust==='*'?' <span class="muted sm">기본</span>':''}</td><td class="sm">${g.cust==='*'?'회사 기본':'이 고객사'}</td>
