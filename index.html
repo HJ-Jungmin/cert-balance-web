@@ -948,6 +948,7 @@ function act(a,d){
   case 'authReload':authLoad(true);render();return;
   case 'othBulkPick':othBulkPick();return;
   case 'othBulkSave':othBulkSave();return;
+  case 'othF':S.othF=d.k;render();return;
   case 'ctTab':S.ctTab=d.k;if(d.q!=null)S.ctQ=d.q;render();return;
   case 'othLink':othLink(d);return;
   case 'othUp':othUpFetch([+d.o]).then(()=>{toast('유니패스에서 다시 조회했습니다');othAfter(d.id)}).catch(e=>toast('유니패스 조회 실패: '+(e.message||e)));return;
@@ -3819,6 +3820,7 @@ function othForm(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const o=d.o
     <label>연구번호<input id="othStudy" class="mono" value="${esc(study)}" list="othStudies" placeholder="95597528ASH2001"><datalist id="othStudies">${studies.filter(x=>!cid||x.cust===cid).map(x=>`<option value="${esc(x.no)}">`).join('')}</datalist></label>`}
     <label style="grid-column:1/-1">대상 품목${itemsUi}</label>
     <label>상태<select id="othSt"><option ${(!o||o.status==='신청')?'selected':''}>신청</option><option ${o&&o.status==='발급'?'selected':''}>발급</option></select></label>
+    <label>신청일<input id="othApd" type="date" value="${esc(o?othApplied(o):new Date().toISOString().slice(0,10))}"></label>
     <label>신청번호<input id="othApply" class="mono" value="${v('applyNo')}" placeholder="${k==='conf'?'43297-26-009GBC':'4329726008PXC'}"></label>
     <label>${k==='conf'?'면제확인번호':k==='chem'?'확인명세서 번호':'접수번호'}<input id="othCert" class="mono" value="${v('certNo')}" placeholder="${k==='conf'?'E2026-11-02231':k==='chem'?'확인명세서 번호':'26-29376'}"></label>
     <label>${k==='conf'?'승인번호':'요건승인번호'}<input id="othAppr" class="mono" value="${v('approvalNo')}" placeholder="${k==='conf'?'2108002600785377':'2336052600307031'}"></label>
@@ -3844,7 +3846,7 @@ async function othSave(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const
   const n=sf?stCount(sf,s2):null;if(sf&&n==null)return err('필증 번호 범위를 확인해 주세요 (예: K264920944 ~ K264920950)');
   const row={kind:k,customer_id:cid,study,items,qty:+g('othQty')||items.reduce((a,x)=>a+(+x.qty||0),0)||null,status:st,
     apply_no:g('othApply')||null,cert_no:g('othCert')||null,approval_no:g('othAppr')||null,issued:g('othIss')||null,sticker_from:sf||null,sticker_to:sf?s2:null,sticker_n:n,
-    issued_at:st==='발급'?new Date().toISOString():null};
+    issued_at:st==='발급'?new Date().toISOString():null};if(g('othApd'))row.applied_at=g('othApd')+'T09:00:00+09:00';
   const old=d.o?others.find(x=>x.id===+d.o):null;
   if(i&&!old){row.carrier=i.carrier;row.bl=i.bl;row.awbs=[awbKey(i)]}
   if(!DB){toast('예시 화면에서는 저장되지 않습니다');return}
@@ -3864,11 +3866,7 @@ async function othLink(d){const o=others.find(x=>x.id===+d.o);const i=invoices.f
 function othStudySection(no,cid){const list=others.filter(o=>String(o.study||'').split(/,\s*/).includes(no));const ed=canEdit(cid)&&DB;if(!othDb&&DB)return '';
   if(!list.length&&!ed)return '';
   return `<section class="cx-oth"><div class="bar" style="margin:0"><h3 style="margin:0">적합성평가 · 전기용품 면제확인서</h3><span class="muted sm">UNIPASS 신청 · 선적서류 전에 미리 신청한 건도 여기서 관리</span><span class="grow"></span>${ed?`<button class="btn sm" data-act="othForm" data-study="${esc(no)}" data-cust="${esc(cid)}">+ 미리 신청 등록</button>`:''}</div>
-  ${list.length?`<div class="tw"><table class="db-t"><thead><tr><th>종류</th><th>품목</th><th>상태</th><th>확인번호 · 승인번호</th><th>필증(스티커)</th><th>유니패스</th><th>운송장</th><th></th></tr></thead><tbody>${list.map(o=>{const aw=[...new Set([...(o.awbs||[]),o.bl?`${o.carrier}|${o.bl}`:''].filter(Boolean))];
-    return `<tr><td><b>${OTH[o.kind].n}</b></td><td class="sm">${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}</td><td><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status}</span>${o.issued?`<div class="muted sm mono">${esc(o.issued)}</div>`:''}</td>
-    <td class="mono sm">${esc(o.certNo||'—')}<div class="muted">${esc(o.approvalNo||'')}</div></td><td class="mono sm">${esc(stRange(o)||'—')}</td><td class="sm" style="white-space:normal">${othUpTxt(o)||'<span class="muted">조회 전</span>'}</td>
-    <td class="mono sm">${aw.length?aw.map(x=>{const [c,b]=x.split('|');const iv=invoices.find(v=>v.carrier===c&&v.bl===b);return iv?`<button class="lnk" data-act="detail" data-id="${iv.id}">${esc(fmtAwb(b))}</button>`:esc(fmtAwb(b))}).join('<br>'):'<span class="muted">연결 전</span>'}</td>
-    <td class="sm">${o.pdfPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.pdfPath)}">확인서</button> `:''}${o.stickerPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.stickerPath)}">필증</button> `:''}${ed?`<button class="lnk" data-act="othForm" data-o="${o.id}">고치기</button>${o.approvalNo?` <button class="lnk" data-act="othUp" data-o="${o.id}">유니패스</button>`:''}`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted sm" style="margin:4px 0 0">등록된 확인서가 없습니다.</p>'}</section>`}
+  ${list.length?othTable([...list].sort((a,b)=>String(othApplied(b)).localeCompare(othApplied(a))||b.id-a.id),ed):'<p class="muted sm" style="margin:4px 0 0">등록된 확인서가 없습니다.</p>'}</section>`}
 // 확인서 화면 탭: 의료기기 / 전기·전파 / 의약품
 function ctTabs(){const sc=c=>!c||inScope(c);const nO=others.filter(o=>sc(o.cust)&&o.kind!=='chem').length;const nC=others.filter(o=>sc(o.cust)&&o.kind==='chem').length;const nD=invoices.filter(i=>catOf(i)==='drug'&&sc(i.cust)).length;const T=S.ctTab||'device';
   const b=(k,l,n)=>`<button class="ct-tab${T===k?' on':''}" data-act="ctTab" data-k="${k}">${l}${n!=null?` <span class="muted">${n}</span>`:''}</button>`;
@@ -3876,17 +3874,26 @@ function ctTabs(){const sc=c=>!c||inScope(c);const nO=others.filter(o=>sc(o.cust
 function othStudyLink(no){const n=others.filter(o=>String(o.study||'').split(/,\s*/).includes(no)).length;return `<p class="muted sm" style="margin:10px 0 0">전기·전파 면제확인서 ${n?`<b>${n}건</b>`:'없음'} · <button class="lnk" data-act="ctTab" data-k="other" data-q="${esc(no)}">전기 · 전파 탭에서 보기</button></p>`}
 function othAllView(){const Q=String(S.ctQ||'').trim().toUpperCase();const ed=DB&&!isClient();
   const isC=S.ctTab==='chem';const list=others.filter(o=>!o.cust||inScope(o.cust)).filter(o=>isC?o.kind==='chem':o.kind!=='chem').filter(o=>!Q||[o.study,o.certNo,o.approvalNo,o.applyNo,o.bl,...(o.awbs||[]),...(o.items||[]).map(y=>y.desc)].some(v=>String(v||'').toUpperCase().includes(Q)))
-    .sort((a,b)=>String(a.study).localeCompare(String(b.study))||b.id-a.id);
-  const studies2=[...new Set(list.map(o=>o.study||'(연구 없음)'))];
+    .sort((a,b)=>String(othApplied(b)).localeCompare(othApplied(a))||b.id-a.id);
+  const F=S.othF||'all';const fs={all:['전체',()=>true],wait:['발급 대기',o=>o.status!=='발급'],pre:['선적 전 (운송장 없음)',o=>!othAwbs(o).length],done:['발급',o=>o.status==='발급']};
+  const shown=list.filter(fs[F]?fs[F][1]:()=>true);
   return `<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 확인번호 · 승인번호 · 운송장 · 품명으로 검색" aria-label="검색"><span class="muted sm">${list.length}건</span><span class="grow"></span>${ed?`<button class="btn" data-act="othForm" ${isC?'data-kind="chem"':''} title="선적서류 전에 미리 신청한 확인서도 등록해 둘 수 있습니다">+ 직접 등록</button>`:''}</div>
   ${!othDb&&DB?'<p class="note">upgrade-48·49.sql을 먼저 실행해 주세요.</p>':''}
-  ${list.length?studies2.map(st=>{const ls=list.filter(o=>(o.study||'(연구 없음)')===st);const cid=ls[0].cust;return `<section class="cx-oth"><div class="bar" style="margin:0"><h3 style="margin:0" class="mono">${esc(st)}</h3>${CB(cid,true)}<span class="grow"></span>${ed&&st!=='(연구 없음)'?`<button class="btn sm" data-act="othForm" data-study="${esc(st)}" data-cust="${esc(cid)}" ${isC?'data-kind="chem"':''}>+ 미리 신청 등록</button>`:''}</div>${othTable(ls,canEdit(cid)&&DB)}</section>`}).join('')
-    :`<div class="empty">${Q?'검색 결과가 없습니다.':isC?'등록된 화학물질확인명세서가 없습니다. 판독 화면에서 품목을 「화학물질」로 고르거나, 위 「+ 직접 등록」으로 넣으세요.':'등록된 전기·전파 면제확인서가 없습니다. 판독 화면에서 품목을 「적합성평가」「전기용품」으로 고르거나, 위 「+ 등록」으로 미리 신청한 확인서를 넣으세요.'}</div>`}`}
-function othTable(list,ed){return `<div class="tw"><table class="db-t"><thead><tr><th>종류</th><th>품목</th><th>상태</th><th>확인번호 · 승인번호</th><th>필증(스티커)</th><th>유니패스</th><th>운송장</th><th></th></tr></thead><tbody>${list.map(o=>{const aw=[...new Set([...(o.awbs||[]),o.bl?`${o.carrier}|${o.bl}`:''].filter(Boolean))];
-    return `<tr><td><b>${OTH[o.kind].n}</b></td><td class="sm">${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}</td><td><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status}</span>${o.issued?`<div class="muted sm mono">${esc(o.issued)}</div>`:''}</td>
-    <td class="mono sm">${esc(o.certNo||'—')}<div class="muted">${esc(o.approvalNo||'')}</div></td><td class="mono sm">${esc(stRange(o)||'—')}</td><td class="sm" style="white-space:normal">${othUpTxt(o)||'<span class="muted">조회 전</span>'}</td>
-    <td class="mono sm">${aw.length?aw.map(x=>{const [c,b]=x.split('|');const iv=invoices.find(v=>v.carrier===c&&v.bl===b);return iv?`<button class="lnk" data-act="detail" data-id="${iv.id}">${esc(fmtAwb(b))}</button>`:esc(fmtAwb(b))}).join('<br>'):'<span class="muted">연결 전</span>'}</td>
-    <td class="sm">${o.pdfPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.pdfPath)}">확인서</button> `:''}${o.stickerPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.stickerPath)}">필증</button> `:''}${ed?`<button class="lnk" data-act="othForm" data-o="${o.id}">고치기</button>${o.approvalNo?` <button class="lnk" data-act="othUp" data-o="${o.id}">유니패스</button>`:''}`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+  <div class="bar" style="margin:0 0 8px">${Object.entries(fs).map(([k,[l,f]])=>`<button class="chip${F===k?' on':''}" data-act="othF" data-k="${k}">${l} <span class="muted">${list.filter(f).length}</span></button>`).join('')}<span class="grow"></span><span class="muted sm">신청 1건 = 1줄 · 최근 신청 먼저</span></div>
+  ${shown.length?othTable(shown,ed)    :`<div class="empty">${Q?'검색 결과가 없습니다.':isC?'등록된 화학물질확인명세서가 없습니다. 판독 화면에서 품목을 「화학물질」로 고르거나, 위 「+ 직접 등록」으로 넣으세요.':'등록된 전기·전파 면제확인서가 없습니다. 판독 화면에서 품목을 「적합성평가」「전기용품」으로 고르거나, 위 「+ 등록」으로 미리 신청한 확인서를 넣으세요.'}</div>`}`}
+// 전기·전파 목록: 신청 1건 = 1줄 · 신청일 · 신청번호 · 종류 · 품목 · 상태 · 발급번호 · 발급일 · 운송장 · 유니패스
+const othAwbs=o=>[...new Set([...(o.awbs||[]),o.bl?`${o.carrier}|${o.bl}`:''].filter(Boolean))];
+const othApplied=o=>o.appliedAt?String(o.appliedAt).slice(0,10):'';
+function othTable(list,ed){const today=new Date().toISOString().slice(0,10);
+  return `<div class="tw"><table class="db-t oth-t"><thead><tr><th>신청일</th><th>신청번호</th><th>종류</th><th>품목</th><th>상태</th><th>발급번호</th><th>발급일</th><th>운송장</th><th>유니패스</th><th></th></tr></thead><tbody>${list.map(o=>{const aw=othAwbs(o);const ad=othApplied(o);const wait=ad?Math.max(0,Math.round((Date.parse(today)-Date.parse(ad))/864e5)):null;
+    return `<tr><td class="mono sm">${esc(ad||'—')}</td><td class="mono sm">${esc(o.applyNo||'—')}</td><td><b class="sm">${OTH[o.kind].n}</b></td>
+    <td class="sm" style="white-space:normal;min-width:180px">${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}${o.study?`<div class="muted mono">${esc(o.study)}</div>`:''}</td>
+    <td><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status==='발급'?'발급':'발급 대기'}</span></td>
+    <td class="mono sm">${esc(o.certNo||'—')}${o.approvalNo?`<div class="muted">승인 ${esc(o.approvalNo)}</div>`:''}${stRange(o)?`<div class="muted">필증 ${esc(stRange(o))}</div>`:''}</td>
+    <td class="mono sm">${esc(o.issued||'—')}</td>
+    <td class="mono sm">${aw.length?aw.map(x=>{const [c,b]=x.split('|');const iv=invoices.find(v=>v.carrier===c&&v.bl===b);return iv?`<button class="lnk" data-act="detail" data-id="${iv.id}">${esc(fmtAwb(b))}</button>`:esc(fmtAwb(b))}).join('<br>'):`<span class="${wait!=null&&wait>=30?'':'muted'}" style="${wait!=null&&wait>=30?'color:var(--warn)':''}" title="선적서류(인보이스)가 들어오면 운송장 상세 창에서 연결합니다">선적 전${wait!=null?` · D+${wait}`:''}</span>`}</td>
+    <td class="sm" style="white-space:normal;min-width:160px">${othUpTxt(o)||'<span class="muted">조회 전</span>'}</td>
+    <td class="sm" style="white-space:nowrap">${o.pdfPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.pdfPath)}">확인서</button> `:''}${o.stickerPath?`<button class="lnk" data-act="othPdf" data-p="${esc(o.stickerPath)}">필증</button> `:''}${ed?`<button class="lnk" data-act="othForm" data-o="${o.id}">고치기</button>${o.approvalNo?` <button class="lnk" data-act="othUp" data-o="${o.id}">유니패스</button>`:''}`:''}</td></tr>`}).join('')}</tbody></table></div>`}
 function drugView(){const Q=String(S.ctQ||'').trim().toUpperCase();
   const list=invoices.filter(i=>catOf(i)==='drug'&&inScope(i.cust)).filter(i=>!Q||[i.bl,i.docProto,i.study,drugName(i),i.drug&&i.drug.std_no,i.drug&&i.drug.batch].some(v=>String(v||'').toUpperCase().includes(Q))).sort((a,b)=>String(b.received).localeCompare(String(a.received)));
   return `<div class="bar cx-top">${custChips().replace(/^<div class="bar cust-sel">/,'').replace(/<\/div>$/,'')}<input id="ctQ" type="search" data-chg="ctQ" data-live="1" value="${esc(S.ctQ||'')}" placeholder="연구번호 · 운송장 · 제품 · Batch · 표준통관예정보고 번호로 검색" aria-label="검색"><span class="muted sm">${list.length}건</span></div>
