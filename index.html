@@ -752,7 +752,9 @@ const DBACT={
       if(!r.cat)return q(sb.from('invoices').update({...up,model:null,qty:null,status:'요건 비대상',category:'none',route_id:null,confirmed:new Date().toISOString(),note:'요건 대상 아님 · 차감 없음'}).eq('id',i.id)).then(()=>{track('ai_review',i,{edited:r.edited,ms:r.ms});closeModal();toast('의료기기 품목이 없어 요건 비대상으로 처리했습니다')});
       return q(sb.from('invoices').update(up).eq('id',i.id)).then(()=>q(sb.rpc('set_invoice_category',{p_id:i.id,p_cat:r.cat,p_route:null}))).then(()=>{track('ai_review',i,{edited:r.edited,ms:r.ms});closeModal();toast(`의료기기 품목이 없어 ${CAT_NAME[r.cat]} 건으로 확인했습니다 · 확인서 차감 없음`)})}
     learnModelAlias(i,r.items);
-    return q(sb.rpc('save_invoice_items',{p_id:i.id,p_inv:r.v.inv||'',p_bl:r.v.bl||'',p_items:r.items}))
+    // 같은 운송장의 다른 줄 모델명을 고쳤으면 그 줄 이름을 먼저 바꿔 둠 (저장 때 그 줄을 그대로 씀 · 새 줄이 생기지 않게)
+    const ren=r.items.filter(x=>x.iid&&x.iid!==i.id&&x.raw&&mKey(x.raw)!==mKey(x.model));
+    return Promise.all(ren.map(x=>q(sb.from('invoices').update({model:x.model}).eq('id',x.iid).select('id')))).then(()=>q(sb.rpc('save_invoice_items',{p_id:i.id,p_inv:r.v.inv||'',p_bl:r.v.bl||'',p_items:r.items.map(({raw,iid,...x})=>x)})))
       .then(async ids=>{track('ai_review',i,{edited:r.edited,ms:r.ms});closeModal();ids=ids||[i.id];
         if(r.items.some(x=>issueOf(x.study)==='per_ship')){toast('건별 발급 연구입니다. 「면제확인서 등록」으로 발급된 면제확인서를 등록하면 차감됩니다');S.openShip=i.id;return}
         if(!d.go)return toast(ids.length>1?`${ids.length}개 품목을 차감 대기로 넘겼습니다`:'확인했습니다. 차감 대기로 넘겼습니다');
@@ -969,6 +971,10 @@ function act(a,d){
   case 'othSave':othSave(d);return;
   case 'othDel':if(!confirm('이 확인서 기록을 지울까요?'))return;q(sb.from('other_certs').delete().eq('id',+d.o)).then(()=>othLoad()).then(()=>{closeModal();toast('지웠습니다');othAfter(d.id)}).catch(e=>toast('실패: '+e.message));return;
   case 'shipMerge':shipMerge(d);return;
+  case 'nrToDev':{const h=invoices.find(x=>x.id===+d.id);const x=h&&(h.nonreq||[])[+d.k];if(!x)return;const t=rvSibs(h)[0]||clrG(h).find(y=>['차감 대기','잔량 부족','발급 필요'].includes(y.status));
+    if(!t||!canEdit(t.cust))return toast('이 운송장은 이미 차감·전달까지 끝난 품목만 있습니다. 「되돌리기」로 판독 확인 단계로 돌린 뒤 고쳐 주세요');
+    const term=nrTerm(x.desc);const k=(t.nonreq||[]).findIndex(y=>nrTerm(y.desc)===term);if(k<0){t.nonreq=[...(t.nonreq||[]),{desc:x.desc,qty:x.qty}]}
+    openReview(t);setTimeout(()=>{const kk=(t.nonreq||[]).findIndex(y=>nrTerm(y.desc)===term);const b=document.querySelector(`#rvNr [data-act="askReq"][data-k="${kk}"]`);if(b)b.click();toast(`「${x.desc}」를 의료기기 줄로 넣었습니다 · 모델명을 등록 모델로 고르고 확인을 누르세요`)},80);return}
   case 'othPdf':sb.storage.from('invoices').createSignedUrl(d.p,600).then(r=>{if(r.error)throw r.error;window.open(r.data.signedUrl,'_blank')}).catch(e=>toast('PDF를 열지 못했습니다: '+e.message));return;
   case 'todoSt':S.todoSt=d.k;render();return;
   case 'todoDClear':S.todoD1='';S.todoD2='';render();return;
@@ -978,7 +984,7 @@ function act(a,d){
     const term=String(x.desc||'').toLowerCase().replace(/\s+/g,' ').trim();
     const sibs=i.bl?invoices.filter(v=>v.carrier===i.carrier&&v.bl===i.bl&&v.nonreq):[i];
     for(const v of sibs)for(const y of v.nonreq)if(String(y.desc).toLowerCase().replace(/\s+/g,' ').trim()===term){if(req)y.req=true;else y.known=true}
-    if(req){const rows=rvItems();const st=(rows[0]||{}).study||i.study||'';const kit=!!document.querySelector('#rvRows .rv-row.has-kit');document.getElementById('rvRows').insertAdjacentHTML('beforeend',rvRow({study:st,model:x.desc,qty:x.qty||''},null,kit))}
+    if(req){const rows=rvItems();const st=(rows[0]||{}).study||i.study||'';const kit=!!document.querySelector('#rvRows .rv-row.has-kit');document.getElementById('rvRows').insertAdjacentHTML('beforeend',rvRow({study:st,model:x.desc,qty:x.qty||'',raw:x.desc},null,kit));setTimeout(rvSuggest,0)}
     const row=document.querySelector(`.rv-ask-row[data-k="${d.k}"]`);if(row)row.remove();const box=document.getElementById('rvAsk');if(box&&!box.querySelector('.rv-ask-row'))box.remove();const nb=document.getElementById('rvNr');if(nb)nb.innerHTML=nrBlock(i);
     if(DB&&term.length>=4){sb.from(req?'req_terms':'nonreq_terms').upsert([{term,customer_id:i.cust||null}],{onConflict:'term',ignoreDuplicates:true}).then(()=>{});
       if(req)sb.from('nonreq_terms').delete().eq('term',term).then(()=>{},()=>{});else sb.from('req_terms').delete().eq('term',term).then(()=>{},()=>{});
@@ -1184,7 +1190,8 @@ function openReview(i){nrNormalize(i);setTimeout(()=>{rvUpErr='';rvUpCheck(false
     <label><span>SITE 번호 ${(()=>{const hb=siteVal(i,'hosp');return hb?`<span class="muted sm" style="font-weight:400">· ${esc(hb)}</span>`:''})()}</span><input id="rv_site" class="mono" placeholder="예: KR10002" value="${esc(i.siteNo||siteVal(i,'no')||'')}" data-orig="${esc(i.siteNo||'')}"></label></div>`})()}
   <div class="rv-items" data-id="${i.id}"><div class="rv-ih"><b>인보이스 품목</b><span class="muted sm">인보이스 순서 · 품목마다 요건을 고르세요 (여러 개 가능 · 고르면 품명을 기억해 다음부터 자동)</span> ${tip('의료기기: 시험용의료기기확인서 모델 — 목록에서 등록 모델을 고르고 수량을 넣습니다. 전파: 적합성평가면제 · 전기: 전기용품면제 · 화학: 화학물질확인명세서 · 비대상: 케이블 · 서류 · 포장재 등. HS 코드가 있으면 기본표로 먼저 추천합니다.')}</div>
     <div class="rv-lh"><span>품명 · 모델명</span><span>수량</span><span>요건</span><span></span></div>
-    <div id="rvRows">${(()=>{const others=(i.nonreq||[]).filter(x=>!x.req&&!nrSkip(x));const show=i.model||i.qty||!others.length;return show?rvRow({study:i.study,model:i.model,qty:man&&!i.qty?'':i.qty,kits:kitsOfInv(i.id)},man?null:fc,custUsesKits(i.cust),i.id):''})()}</div><datalist id="dlKit"></datalist>
+    <div id="rvRows">${(()=>{const others=(i.nonreq||[]).filter(x=>!x.req&&!nrSkip(x));const sib=rvSibs(i).filter(x=>x!==i&&x.model);const show=i.model||i.qty||!others.length;
+      return (show?rvRow({study:i.study,model:i.model,qty:man&&!i.qty?'':i.qty,kits:kitsOfInv(i.id),raw:i.model},man?null:fc,custUsesKits(i.cust),i.id):'')+sib.map(x=>rvRow({study:x.study,model:x.model,qty:x.qty??'',kits:kitsOfInv(x.id),raw:x.model,iid:x.id},x.fc||null,custUsesKits(i.cust),i.id)).join('')})()}</div><datalist id="dlKit"></datalist>
     <div id="rvNr" data-id="${i.id}">${nrBlock(i)}</div>
     ${canEdit(i.cust)?`<div class="rv-add"><input id="nrName" placeholder="빠진 품목 (인보이스에 적힌 품명)"><input id="nrQty" type="number" min="1" placeholder="수량"><button class="btn sm" data-act="nrAdd" data-id="${i.id}">+ 품목 추가</button><button class="btn sm" data-act="rvAdd" data-id="${i.id}" title="시험용의료기기확인서 모델 줄 (예: type 2i·3i·4i)">+ 의료기기 모델 줄</button></div>`:''}</div>
   <div id="rvUp" class="rv-up" data-inv="${i.id}"></div>
@@ -1196,10 +1203,13 @@ function openReview(i){nrNormalize(i);setTimeout(()=>{rvUpErr='';rvUpCheck(false
   ${canEdit(i.cust)?`
   <button class="btn" data-act="saveReview" data-nr="1" data-id="${i.id}" title="연구용 검체 키트, 태블릿처럼 의료기기 요건이 필요 없는 화물">요건 대상 아님</button><button class="btn" data-act="saveReview" data-id="${i.id}">확인 (차감 대기로)</button><button class="btn pri" data-act="saveReview" data-go="1" data-id="${i.id}">확인하고 바로 차감</button>`:''}</div>`,'mid')}
 let rvSeq=0;
+// 같은 운송장에서 아직 판독 확인 전인 줄 (한 번에 확인)
+const RV_ST=['판독 대기','확인 필요','확인서 없음'];
+function rvSibs(i){return i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust&&RV_ST.includes(x.status)).sort((a,b)=>a.id-b.id):[i]}
 function rvRow(v,fc,kit,iid){const id='rvr'+(rvSeq++);const lc=k=>fc&&(fc[k]??1)<.8?'lowc':'';const ks=v.kits||[];iid=iid||(document.querySelector('.rv-items')||{dataset:{}}).dataset.id||'';
   const top=document.getElementById('rv_study');const st=(top&&top.value.trim().toUpperCase())||v.study||'';
   const c=(k,l)=>`<button class="kchip kc-${k}" data-act="rvToNr" data-r="${id}" data-id="${iid}" data-v="${k}" title="의료기기가 아니면 눌러 이 줄을 ${l} 품목으로 바꿉니다">${l}</button>`;
-  return `<div class="rv-row rv-li${kit?' has-kit':''}" id="${id}"><input type="hidden" class="rv-st" value="${esc(st)}">
+  return `<div class="rv-row rv-li${kit?' has-kit':''}" id="${id}" data-raw="${esc(v.raw||'')}" data-iid="${v.iid||''}"><input type="hidden" class="rv-st" value="${esc(st)}">
   <div class="rv-nm"><input class="rv-md ${lc('model')}" list="dlModel" placeholder="모델명 (등록 모델 목록에서 고르기)" value="${esc(v.model||'')}" onfocus="rvModels(this)"></div>
   <input class="rv-q ${lc('qty')}" type="number" min="1" placeholder="수량" value="${esc(v.qty??'')}" ${ks.length?'readonly title="Kit 수량 합계"':''}>
   <span class="kchips"><button class="kchip kc-dev on" tabindex="-1" title="시험용의료기기확인서 차감 품목">의료기기</button>${c('none','비대상')}${c('conf','전파')}${c('elec','전기')}${c('chem','화학')}</span>
@@ -1266,14 +1276,15 @@ function rvSuggest(){document.querySelectorAll('#rvRows .rv-row').forEach(r=>{co
   box.innerHTML=g.none?`<span class="muted sm">⚠ ${esc(st)} 확인서에 이 모델명이 없습니다. 목록에서 맞는 모델을 고르세요.</span>`:`<span class="sm">⚠ 확인서에 없는 모델명입니다. 비슷한 등록 모델: <b>${esc(g.m)}</b> <span class="muted">(${Math.round(g.s*100)}% 일치)</span></span> <button class="btn sm" data-act="rvSug" data-r="${r.id}" data-m="${esc(g.m)}">이 모델로 바꾸기</button>`})}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#rvRows')&&(e.target.classList.contains('rv-md')||e.target.classList.contains('rv-st')))rvSuggest()});
 // 처음 읽힌 모델명이 확인서에 없고, 사람이 등록 모델로 고쳤으면 오타로 기억 (upgrade-37)
-function learnModelAlias(i,items){const o=S.revOrig||{};const raw=String(o.model||'').trim();if(!raw||!DB)return;const it=items[0];if(!it||!it.study||!it.model)return;
-  const st=String(it.study).toUpperCase();const reg=certs.some(c=>String(c.study).toUpperCase()===st&&mKey(c.model)===mKey(it.model));if(!reg||mKey(raw)===mKey(it.model))return;
-  if(certs.some(c=>String(c.study).toUpperCase()===st&&mKey(c.model)===mKey(raw)))return;
-  sb.from('model_aliases').upsert({study:st,alias_key:mKey(raw),model:it.model,raw,by_name:me().name},{onConflict:'study,alias_key'}).then(({error})=>{if(error){if(!/model_aliases/.test(error.message))toast('모델명 오타 기억 실패: '+error.message)}else toast(`「${raw}」 → 「${it.model}」 오타를 기억했습니다. 다음 판독부터 자동으로 맞춥니다`)})}
+function learnModelAlias(i,items){if(!DB)return;const o=S.revOrig||{};
+  const pairs=items.map((it,n)=>({it,raw:String(it.raw||(n===0?o.model:'')||'').trim()})).filter(z=>z.raw&&z.it.study&&z.it.model);
+  for(const {it,raw} of pairs){const st=String(it.study).toUpperCase();const reg=certs.some(c=>String(c.study).toUpperCase()===st&&mKey(c.model)===mKey(it.model));if(!reg||mKey(raw)===mKey(it.model))continue;
+    if(certs.some(c=>String(c.study).toUpperCase()===st&&mKey(c.model)===mKey(raw)))continue;
+    sb.from('model_aliases').upsert({study:st,alias_key:mKey(raw),model:it.model,raw,by_name:me().name},{onConflict:'study,alias_key'}).then(({error})=>{if(error){if(!/model_aliases/.test(error.message))toast('모델명 오타 기억 실패: '+error.message)}else toast(`「${raw}」 → 「${it.model}」 오타를 기억했습니다. 다음 판독부터 자동으로 맞춥니다`)})}}
 function rvModels(el){const st=el.closest('.rv-row').querySelector('.rv-st').value.trim().toUpperCase();
   const ms=[...new Set(certs.filter(c=>!st||String(c.study).toUpperCase()===st).map(c=>c.model))];document.getElementById('dlModel').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('')}
 window.rvModels=rvModels;
-function rvItems(){const top=document.getElementById('rv_study');return [...document.querySelectorAll('#rvRows .rv-row')].map(r=>({study:((top&&top.value)||r.querySelector('.rv-st').value).trim().toUpperCase(),model:r.querySelector('.rv-md').value.trim(),qty:+r.querySelector('.rv-q').value,
+function rvItems(){const top=document.getElementById('rv_study');return [...document.querySelectorAll('#rvRows .rv-row')].map(r=>({raw:r.dataset.raw||'',iid:+r.dataset.iid||0,study:((top&&top.value)||r.querySelector('.rv-st').value).trim().toUpperCase(),model:r.querySelector('.rv-md').value.trim(),qty:+r.querySelector('.rv-q').value,
   kits:[...document.querySelectorAll('#'+r.id+'k .rv-kit')].map(k=>({kit:k.querySelector('.rv-kn').value.trim(),qty:+k.querySelector('.rv-kq').value})).filter(k=>k.kit||k.qty)}))}
 function readReview(i,nr){const v={inv:document.getElementById('rv_inv').value.trim(),bl:document.getElementById('rv_bl').value.trim()};
   // 같은 연구·Type이 여러 줄이면 한 줄로 합침 (수량 더하고, Kit도 같은 이름끼리 더함) — 같은 인보이스에 같은 모델이 두 줄이면 저장 오류
@@ -3211,7 +3222,7 @@ function invItemsDetail(i,all){const ed=canEdit(i.cust);const uq=a=>[...new Set(
       const lab=cs.some(o=>o.status==='발급')?'<span class="pill p-g">발급</span>':cs.length?'<span class="pill p-n">발급 대기</span>':othCands(i,k).length?'<span class="pill p-n">미리 신청함 · 연결 필요</span>':`<span class="pill ${OTH[k].c}">신청 필요</span>`;
       return `<div class="sm">${OTH[k].n} ${lab}${cs.length?` <span class="mono muted">${cs.map(o=>esc(othNo(o))).join(', ')}</span>`:''}</div>`}).join('');
     return `<div class="rv-li dt-li${unk?' nr-unk':''}"><div class="rv-nm">${esc(x.desc)}${x.hs?` <span class="mono muted sm">HS ${esc(x.hs)}</span>`:''}${unk?' <span class="pill p-w" style="font-size:10.5px">요건 고르기</span>':''}</div>
-      <span class="mono rv-qv">${x.qty??'—'}</span><span class="kchips">${nrKindSel(host,x).replace(/^<span class="kchips">/,'').replace(/<\/span>$/,'')}</span>
+      <span class="mono rv-qv">${x.qty??'—'}</span><span class="kchips">${ed?`<button class="kchip kc-dev" data-act="nrToDev" data-id="${host.id}" data-k="${x.k}" title="시험용의료기기확인서 모델이면 눌러 판독 확인 창에서 의료기기 품목으로 넣습니다">의료기기</button>`:''}${nrKindSel(host,x).replace(/^<span class="kchips">/,'').replace(/<\/span>$/,'')}</span>
       <div>${stp||(ks.length?'':'<span class="muted sm">차감 없음</span>')}</div><div></div></div>`};
   return `<h4 class="dt-h">인보이스 품목 <span class="muted sm">· AI 판독 확인과 같은 내용 · 요건 버튼을 바꾸면 기억해 다음부터 자동</span></h4>${top}
   <div class="rv-items dt-items2"><div class="rv-lh dt-li"><span>품명 · 모델명</span><span>수량</span><span>요건</span><span>상태 · 확인서</span><span>처리</span></div>
