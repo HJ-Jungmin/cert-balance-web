@@ -400,6 +400,8 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .upc-ok{color:#1f7a4d;background:#eef8f2;border-color:#cfe9da}.upc-bad{color:#b42318;background:#fdeceb;border-color:#f5c6c2;font-weight:600}
 .upc-warn{color:#9a6200;background:#fff6e5;border-color:#f3dcae}.upc-off{color:#6b7280;background:#f4f5f7}
 .iss-h{margin-top:3px;line-height:1.45}.iss-h b{font-weight:600}.sr-iss{border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--bg2,#f8fafc)}
+.as-t td{vertical-align:middle}.as-ch{display:inline-flex;align-items:center;gap:2px;background:var(--bg2,#f1f5f9);border-radius:999px;padding:2px 4px 2px 10px;margin:2px 4px 2px 0;font-size:13px}
+.as-x{border:0;background:none;cursor:pointer;color:var(--muted,#64748b);font-size:14px;line-height:1;padding:0 4px}.as-x:hover{color:var(--crit,#b42318)}.as-add{font-size:12px;padding:2px 6px;height:auto;width:auto}
 </style>
 
 <div class="app">
@@ -740,6 +742,7 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
     q(sb.from('sync_pending').select('*').order('updated_at',{ascending:false})).catch(()=>[]),q(sb.from('kpi_segments').select('*')).catch(()=>null)]);
   await holdP;await pdbP;await othP;await siteP;
   try{const {data,error}=await sb.from('pc_status').select('*');pcStatus=error?[]:(data||[])}catch(e){pcStatus=[]}
+  try{const {data,error}=await sb.from('deleted_invoices').select('id,t,who,reason,customer_id,carrier,bl,data').order('t',{ascending:false}).limit(200);delInv=error?[]:(data||[]).map(r=>({t:r.t,who:r.who,reason:r.reason,cust:r.customer_id,carrier:r.carrier,bl:r.bl,data:r.data||{}}))}catch(e){delInv=[]}
   syncPending.length=0;(sp||[]).forEach(r=>syncPending.push(r));
   kpiSegDb=!!kg;fill(kpiSegs,kg&&kg.length?kg.map(r=>({id:r.id,cust:r.customer_id||'*',k:r.seg,n:r.name,a:r.start_ev,b:r.end_ev,sort:r.sort??100,on:r.active!==false})):SEG_DEFAULT.map(x=>({...x})));
   fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null,away:!!r.away,awayNote:r.away_note||'',sig:r.mail_sig||''})));
@@ -892,7 +895,8 @@ function custUsesKits(cid){return (cust(cid)||{}).deductMode==='type_kit'||studi
 const certCust=c=>studyCust(c.study);
 const visCust=()=>{const u=me();if(u.role==='client')return customers.filter(c=>c.id===u.customer);if(!u.viewCusts)return customers;return customers.filter(c=>u.viewCusts.includes(c.id)||isMineC(c,u.id)||(c.customs||[]).includes(u.id))};
 // 담당 = 주담당(owner) 또는 부담당(backups). 부담당도 그 고객사 건을 똑같이 처리할 수 있음 (업무 백업)
-const isMineC=(c,uid)=>!!c&&(c.owner===(uid||S.as)||(c.backups||[]).includes(uid||S.as));
+// 내 고객사: 요건 주담당 · 부담당 · (통관만 하는 고객사는) 통관담당도
+const isMineC=(c,uid)=>!!c&&(c.owner===(uid||S.as)||(c.backups||[]).includes(uid||S.as)||(c.reqMode==='customs'&&(c.customs||[]).includes(uid||S.as)));
 const myCust=()=>customers.filter(c=>isMineC(c));
 // 회신 보낼 사람: 요건 주담당(부재가 아니면) → 부재 아닌 첫 부담당 (서버 reply_sender와 같은 규칙)
 const replySender=cid=>{const c=cust(cid);if(!c)return null;const ok=id=>{const u=users.find(x=>x.id===id);return u&&u.active!==false&&!u.away};if(c.owner&&ok(c.owner))return c.owner;return (c.backups||[]).find(ok)||null};
@@ -1094,7 +1098,7 @@ function act(a,d){
     users.push({id:'x'+Date.now(),name:n,email:em,role:r,customer:r==='client'?c:undefined,active:true});audit.unshift({t:iso(NOW),who:me().name,what:`${n} 계정 추가 (${ROLES[r]})`});toast('사용자를 추가했습니다');break}
   }
   render()}
-function change(k,el){if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x=>x.id===S.fwI);if(i)openFwdReply(i);return}if(k==='setupCust'){setupOpen(el.value);return}if(k==='xlCust'){S.xlCust=el.value;xlOpen(el.value);return}if(k==='xlAll'){S.xlAll=el.checked;xlOpen(S.xlCust);return}if(k==='smQ'){S.smQ=el.value;smModal(S.smCust);return}if(k==='pdbQ'){S.pdbQ=el.value;pdbList();return}if(k==='slQ'){S.slQ=el.value;stListModal(S.slCust);return}if(k==='smOnly'){S.smOnly=el.checked;smModal(S.smCust);return}
+function change(k,el){if(k==='asOwn'){asSave(el.dataset.c,'own',()=>el.value||null);return}if(k==='asAdd'){if(!el.value)return;const v=el.value;asSave(el.dataset.c,el.dataset.k,a=>a.concat(v));return}if(k==='usTab'){return}if(k==='fwMode'){S.fwMode=el.value;const i=invoices.find(x=>x.id===S.fwI);if(i)openFwdReply(i);return}if(k==='setupCust'){setupOpen(el.value);return}if(k==='xlCust'){S.xlCust=el.value;xlOpen(el.value);return}if(k==='xlAll'){S.xlAll=el.checked;xlOpen(S.xlCust);return}if(k==='smQ'){S.smQ=el.value;smModal(S.smCust);return}if(k==='pdbQ'){S.pdbQ=el.value;pdbList();return}if(k==='slQ'){S.slQ=el.value;stListModal(S.slCust);return}if(k==='smOnly'){S.smOnly=el.checked;smModal(S.smCust);return}
   if(k==='smTo'||k==='smCc'){const st=studies.find(x=>x.no===el.dataset.s);if(!st)return;const v=k==='smCc'?mailList(el.value).join(', '):el.value.trim();if(k==='smCc'){st.mailCc=v;el.value=v}else st.mailTo=v;
     if(DB){sb.from('studies').update(k==='smCc'?{mail_cc:v||null}:{mail_to:v||null}).eq('no',st.no).select('no').then(({data,error})=>toast(!error&&!(data||[]).length?'저장되지 않았습니다 — 수정 권한이 없거나 upgrade-34.sql을 실행해 주세요':error?'저장 실패: '+(/mail_/.test(error.message)?'upgrade-28.sql을 실행해 주세요':error.message):`${st.no} ${k==='smCc'?'참조':'받는 사람'} 저장`))}else toast('저장했습니다');return}if(k==='logQ'){S.logQ=el.value;S.logAll=false;render();return}if(k==='mtplPrev'){mtplPrev(el.dataset.c);return}if(k==='srPdf'){srFromPdf(el.files);return}
   if(k==='ibFile'){const f=el.files&&el.files[0];if(f)ibRead(f);el.value='';return}
@@ -1612,7 +1616,7 @@ const ICONS={mtpl:'M4 6h16v12H4zM4 7l8 6 8-6',dashboard:'M4 13h6V4H4zM14 20h6v-9
   perms:'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM9 12l2 2 4-4',customers:'M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01',
   calendar:'M4 6h16v15H4zM4 10h16M9 3v4M15 3v4',inbox:'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z',unipass:'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',items:'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6zM7 11v4M17 11v4',mail:'M3 6h18v12H3zM3 7l9 6 9-6'};
 function renderNav(){
-  const u=me();const mine=u.role==='client'?[]:myCust();const items=[];
+  const u=me();const mine=u.role==='client'?[]:u.role==='admin'?visCust():myCust();const items=[];   // 관리자는 할 일 메뉴에 모든 고객사
   const btn=(k,l,extra,sub,c)=>`<button class="${S.view===k&&(c===undefined||S.cust===c)?'on':''} ${sub?'sub':''}" data-act="go" data-v="${k}" ${c!==undefined?`data-c="${c||''}"`:''}>${sub?'':`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[k]||''}"/></svg>`}<span class="lbl">${l}</span>${extra||''}</button>`;
   items.push('<div class="grp">업무</div>');
   if(can('dashboard'))items.push(btn('dashboard','대시보드'));
@@ -3337,6 +3341,23 @@ function flowTable(list0){if(!list0.length)return '';
   <div class="tw"><table class="flow-t"><thead><tr><th>수신</th><th>고객사</th><th>운송장</th><th>진행</th><th class="num">리드타임</th><th>기준</th></tr></thead><tbody>${list.map(i=>{const L=leadInfo(i);
     return `<tr><td class="mono rc">${rcvCell(i)}</td><td>${CB(i.cust)}</td><td class="wrapc"><button class="bl-link" data-act="detail" data-id="${i.id}"><b>${esc(i.carrier)}</b> <span class="mono">${esc(fmtAwb(i.bl)||'—')}</span></button><div class="muted sm">${esc(i._studies||i.study||i.docProto||'')}${i._n>1?` · 품목 ${i._n}개`:''}</div>${clrCell(i)}</td>
     <td>${steps(i)}</td><td class="num mono">${f1(L.lt)}일${i.cleared?'':'<div class="muted sm">진행 중</div>'}</td><td>${L.st?`<span class="pill ${L.over?'p-w':'p-g'}">${L.over?'초과':'기준 안'} · ${L.st.days}일</span>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+/* ---------- 운송장 삭제 (잘못 들어온 건 · 사유 필수 · upgrade-81) ---------- */
+function invDelOpen(i){if(!i)return;const all=i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust):[i];
+  if(all.some(x=>logs.some(l=>l.inv===x.id)))return toast('차감 이력이 있는 운송장은 지울 수 없습니다 · 먼저 차감을 되돌려 주세요');
+  S.invDel=all.map(x=>x.id);
+  openModal(`<h3 style="color:var(--crit)">운송장 삭제</h3>
+  <div class="rv-awb"><span class="rv-car">${esc(i.carrier||'')}</span><span class="mono rv-no">${esc(fmtAwb(i.bl))||'운송장 없음'}</span><span class="grow"></span>${CB(i.cust,true)}</div>
+  <p class="sm" style="margin:8px 0">이 운송장의 줄 <b>${all.length}개</b>를 시스템에서 지웁니다. ${all.map(x=>`<span class="pill">${esc([x.study,shortModel(x.model||'')].filter(Boolean).join(' · ')||x.status)}</span>`).join(' ')}</p>
+  <p class="note sm" style="margin:0 0 8px">지운 내용과 사유는 「차감 이력 › 삭제 이력」과 「권한 변경 이력」에 남습니다. 메일 · PDF는 지우지 않으며, 같은 메일이 다시 들어오지는 않습니다.</p>
+  <label>삭제 사유 <span style="color:var(--crit)">*</span><textarea id="invDelWhy" rows="3" style="width:100%" placeholder="한국로슈 · 얀센 인보이스가 아님 (FedEx에 잘못 전달)"></textarea></label>
+  <p id="invDelErr" class="sm" style="color:var(--crit);margin:4px 0 0"></p>
+  <div class="bar"><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="invDelGo" style="background:var(--crit);border-color:var(--crit)">삭제</button></div>`)}
+async function invDelGo(){const ids=S.invDel||[];const why=(document.getElementById('invDelWhy')||{}).value||'';const er=document.getElementById('invDelErr');
+  if(why.trim().length<2){if(er)er.textContent='삭제 사유를 넣어 주세요';return}
+  if(!DB){const gone=invoices.filter(x=>ids.includes(x.id));gone.forEach(x=>{invoices.splice(invoices.indexOf(x),1);delInv.unshift({t:iso(NOW),who:me().name,reason:why.trim(),cust:x.cust,carrier:x.carrier,bl:x.bl,data:x})});audit.unshift({t:iso(NOW),who:me().name,what:`운송장 삭제 · ${gone[0]?gone[0].bl:''} · 사유: ${why.trim()}`});closeModal();render();return toast('삭제했습니다')}
+  try{const n=await q(sb.rpc('delete_invoices',{p_ids:ids,p_reason:why.trim()}));closeModal();toast(`운송장 ${n}줄을 삭제했습니다 · 삭제 이력에 남았습니다`);await loadAll();render()}
+  catch(e){if(er)er.textContent=e.message+(/delete_invoices|function/.test(e.message)?' (upgrade-81.sql을 실행해 주세요)':'')}}
+let delInv=[];
 function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust):[i];const c=i.cg;const L=leadInfo(i);const rt=routeOf(i);
   const kv=(k,v)=>v?`<div class="kv"><span>${k}</span><b>${v}</b></div>`:'';
   openModal(`<h3>운송장 상세 · 진행 현황</h3>
@@ -3349,7 +3370,7 @@ function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter
   ${othSection(i)}
   <div class="dt-h2"><h4 class="dt-h" style="margin:0">유니패스 통관</h4><span class="sm">신고번호 <b class="mono">${esc(c&&c.declNo||i.declNo||'—')}</b></span>${c&&c.note?`<span class="muted sm" title="${esc(c.note)}">· ${esc(String(c.note).slice(0,60))}</span>`:''}<span class="grow"></span><span class="muted sm">${c?`${fdt(c.at)} 조회`:'아직 조회하지 않았습니다'}</span><button class="btn sm" data-act="cgOne" data-id="${i.id}">유니패스 다시 조회</button></div>
   ${shipDocsSec(i)}
-  <div class="bar">${DB&&canEdit(i.cust)&&!i.sent?`<button class="btn sm" data-act="invUpload" data-id="${i.id}" title="메일에 인보이스가 빠졌거나 라벨만 저장된 경우, 인보이스 PDF·Word를 직접 올려 다시 판독">인보이스 올리기</button>`:''}${DB&&i.declPdf?`<button class="btn sm" data-act="othPdf" data-p="${esc(i.declPdf)}" title="엔컴에서 저장한 수입신고필증">📄 수입신고필증</button>`:''}${clrCell(i).replace(/^<div[^>]*>|<\/div>$/g,'')}<span class="grow"></span><button class="btn" data-act="close">닫기</button>${(()=>{const nd=all.filter(needsAction);if(all.length<2)return needsAction(i)?actionFor(i):'';
+  <div class="bar">${DB&&canEdit(i.cust)&&!i.sent?`<button class="btn sm" data-act="invUpload" data-id="${i.id}" title="메일에 인보이스가 빠졌거나 라벨만 저장된 경우, 인보이스 PDF·Word를 직접 올려 다시 판독">인보이스 올리기</button>`:''}${DB&&i.declPdf?`<button class="btn sm" data-act="othPdf" data-p="${esc(i.declPdf)}" title="엔컴에서 저장한 수입신고필증">📄 수입신고필증</button>`:''}${clrCell(i).replace(/^<div[^>]*>|<\/div>$/g,'')}${canEdit(i.cust)&&!all.some(x=>logs.some(l=>l.inv===x.id))?` <button class="btn sm" data-act="invDel" data-id="${i.id}" style="color:var(--crit)" title="다른 고객사 건 등 잘못 들어온 운송장을 지웁니다 · 사유 필수 · 차감 이력에 남음">운송장 삭제</button>`:''}<span class="grow"></span><button class="btn" data-act="close">닫기</button>${(()=>{const nd=all.filter(needsAction);if(all.length<2)return needsAction(i)?actionFor(i):'';
     {const dd=nd.filter(x=>x.status==='차감 대기'&&issueOf(x.study)!=='per_ship');if(dd.length>1)return `<button class="btn pri" data-act="deductAll" data-ids="${dd.map(x=>x.id).join(',')}">차감 대기 ${dd.length}개 품목 모두 차감</button>`}
     if(nd.some(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship'&&['차감 대기','잔량 부족'].includes(x.status)))return `<button class="btn pri" data-act="shipReg" data-id="${(nd.find(x=>x.status==='발급 필요'||x.status==='발급 신청'||issueOf(x.study)==='per_ship')||nd[0]).id}">${nd.some(x=>x.status==='발급 신청')?'신청 정보 · 면제확인서 등록':'면제확인서 신청·등록 (모든 품목)'}</button>`;
     if(nd.length&&nd.every(x=>READY(x)&&!x.sent))return actionFor(nd[0]);return ''})()}</div>`,'wide');document.getElementById('modalBox').dataset.dt=i.id}
@@ -3520,7 +3541,12 @@ function vLog(){const N=x=>String(x||'').toUpperCase().replace(/[\s\-_]/g,'');co
     <td class="mono">${esc(iv.inv||'')}</td><td class="wrapc sm"><span class="mono">${esc(iv.study||'')}</span><div class="muted">${esc(iv.model||'')}</div></td>
     <td class="mono">${esc(l.ex)}${e.docNo?`<div class="muted sm">${esc(e.docNo)}</div>`:''}</td><td class="num">${l.qty}</td><td class="num">${l.before}</td><td class="num">${l.after}</td><td>${esc(l.by)}</td>
     <td>${l.type==='차감'&&!l.cancelled&&canEdit(iv.cust)&&!iv.sent?`<button class="btn sm" data-act="cancel" data-l="${l.k}">인보이스 차감 취소</button>`:l.type==='차감'&&!l.cancelled&&canEdit(iv.cust)&&iv.sent&&!iv.cleared?`<button class="btn sm" data-act="undo" data-id="${iv.id}" title="이미 요건을 전달한 건: 전달 기록을 되돌리면 차감 취소·다시 차감·정정 메일([정정]) 발송을 할 수 있습니다">↶ 요건 전달 되돌리기</button>`:l.cancelled?'<span class="muted">취소됨</span>':''}</td></tr>`}).join('')}</tbody></table></div>
-    ${list.length>shown.length?`<div class="bar"><button class="lnk" data-act="logAll">나머지 ${list.length-shown.length}건 더 보기</button></div>`:''}`:`<div class="empty">${Qn?`「${esc(Qs)}」와 맞는 차감 이력이 없습니다.`:'차감 이력이 없습니다.'}</div>`}</div>`}
+    ${list.length>shown.length?`<div class="bar"><button class="lnk" data-act="logAll">나머지 ${list.length-shown.length}건 더 보기</button></div>`:''}`:`<div class="empty">${Qn?`「${esc(Qs)}」와 맞는 차감 이력이 없습니다.`:'차감 이력이 없습니다.'}</div>`}</div>`+delInvPanel()}
+function delInvPanel(){const N=x=>String(x||'').toUpperCase().replace(/[\s\-_]/g,'');const Qn=N(S.logQ||'');
+  const list=delInv.filter(d=>(!d.cust||inScope(d.cust))&&(!Qn||[d.bl,d.who,d.reason,d.data.study,d.data.model,d.carrier].some(v=>v&&N(v).includes(Qn))));
+  if(!delInv.length)return '';
+  return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h2 style="margin:0">삭제 이력</h2><span class="muted sm">잘못 들어와 지운 운송장 · 사유와 함께 보관</span><span class="grow"></span><span class="muted sm">${list.length}건</span></div>
+  ${list.length?`<div class="tw"><table class="db-t"><thead><tr><th>지운 때</th><th>지운 사람</th><th>운송장</th><th>고객사</th><th>연구 · 품목</th><th>당시 상태</th><th>사유</th></tr></thead><tbody>${list.map(d=>`<tr><td class="mono sm">${fdt(d.t)}</td><td>${esc(d.who||'')}</td><td class="mono sm">${esc(d.carrier||'')} ${esc(fmtAwb(d.bl)||'')}</td><td>${CB(d.cust)}</td><td class="sm">${esc([d.data.study,d.data.model&&shortModel(d.data.model),d.data.qty!=null?'× '+d.data.qty:''].filter(Boolean).join(' · ')||'—')}</td><td class="sm">${esc(d.data.status||'')}</td><td class="sm" style="white-space:normal">${esc(d.reason)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted sm">찾는 삭제 이력이 없습니다.</p>'}</div>`}
 
 function vKpi(){
   const months=[...new Set(invoices.filter(i=>i.received).map(i=>i.received.slice(0,7)))].sort().slice(-12);
@@ -3563,6 +3589,26 @@ function usagePanel(){
     <span class="note">이 값을 넣으면 절감 시간이 계산됩니다. 도입 전 며칠 동안 직접 재 본 값을 넣는 게 가장 설득력 있습니다.</span></div>
   ${U.length?`<div class="tw"><table><thead><tr><th>사용자</th>${acts.map(a=>`<th class="num">${ACT_NAME[a]}</th>`).join('')}<th class="num">합계</th></tr></thead><tbody>${who.map(w=>{const mine=U.filter(u=>u.who===w);
     return `<tr><td><b>${esc(w)}</b></td>${acts.map(a=>`<td class="num">${mine.filter(u=>u.act===a).length||''}</td>`).join('')}<td class="num">${mine.length}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">이 기간의 사용 기록이 없습니다.</div>'}</div>`}
+/* ---------- 담당 배정 (고객사별 요건 주담당 · 부담당 · 통관담당) · 사용자 관리 첫 탭 ---------- */
+function asView(){const ad=me().role==='admin';const staffish=users.filter(u=>u.active!==false&&(u.role==='admin'||u.role==='staff'));const nm=id=>(users.find(x=>x.id===id)||{}).name||'(알 수 없음)';
+  const chips=(c,k,ids)=>ids.map(id=>`<span class="as-ch">${esc(nm(id))}${ad?`<button class="as-x" data-act="asRm" data-c="${esc(c.id)}" data-k="${k}" data-u="${id}" title="${esc(nm(id))} 빼기" aria-label="${esc(nm(id))} 빼기">×</button>`:''}</span>`).join('')
+    +(ad?`<select class="as-add" data-chg="asAdd" data-c="${esc(c.id)}" data-k="${k}" aria-label="${esc(c.short)} ${k==='bk'?'부담당':'통관담당'} 추가"><option value="">+ 추가</option>${staffish.filter(u=>!ids.includes(u.id)&&!(k==='bk'&&u.id===c.owner)).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>`:'')||'<span class="muted sm">—</span>';
+  const row=c=>{const cus=c.reqMode==='customs';return `<tr><td><span class="cb c${c.color}"></span> <b>${esc(c.short)}</b>${c.name&&c.name!==c.short?` <span class="muted sm">${esc(c.name)}</span>`:''}${cus?' <span class="pill p-w">통관만</span>':''}</td>
+    <td>${ad?`<select data-chg="asOwn" data-c="${esc(c.id)}" aria-label="${esc(c.short)} 요건 주담당"><option value="">${cus?'— 요건 관리 안 함':'— 없음'}</option>${staffish.map(u=>`<option value="${u.id}" ${c.owner===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:c.owner?`<span class="as-ch">${esc(nm(c.owner))}</span>`:'<span class="muted sm">—</span>'}</td>
+    <td>${chips(c,'bk',c.backups||[])}</td><td>${chips(c,'cs',c.customs||[])}</td></tr>`};
+  return `<div class="panel"><div class="bar" style="margin:0 0 6px"><h2 style="margin:0">고객사별 담당</h2><span class="muted sm">${ad?'칸에서 바로 바꾸면 저장돼요 · 주담당은 한 명':'관리자만 바꿀 수 있어요'}</span></div>
+    <div class="tw"><table class="as-t"><thead><tr><th style="width:22%">고객사</th><th style="width:20%">요건 주담당</th><th>요건 부담당 <span class="muted sm">(부재 시 대신 처리)</span></th><th>통관담당 <span class="muted sm">(수리 안내 · 필증)</span></th></tr></thead>
+    <tbody>${visCust().map(row).join('')}</tbody></table></div>
+    <p class="muted sm" style="margin:8px 0 0">관리자는 배정과 상관없이 모든 고객사를 보고 처리해요. 통관만 하는 고객사(LILLY 등)는 통관담당이 그 고객사 담당이에요.</p></div>`}
+async function asSave(cid,k,fn){const c=cust(cid);if(!c)return;const nm=id=>(users.find(x=>x.id===id)||{}).name||'-';
+  let owner=c.owner||null,bk=(c.backups||[]).slice(),cs=(c.customs||[]).slice();
+  if(k==='own')owner=fn(owner);else if(k==='bk')bk=fn(bk);else cs=fn(cs);
+  bk=bk.filter((x,i,a)=>x&&x!==owner&&a.indexOf(x)===i);cs=cs.filter((x,i,a)=>x&&a.indexOf(x)===i);
+  const what=k==='cs'?`${c.short} 통관담당: ${cs.map(nm).join(', ')||'없음'}`:`${c.short} 담당: 요건 주담당 ${owner?nm(owner):'없음'} · 부담당 ${bk.map(nm).join(', ')||'없음'}`;
+  if(!DB){c.owner=owner;c.backups=bk;c.customs=cs;audit.unshift({t:iso(NOW),who:me().name,what});render();return toast('저장했습니다')}
+  try{if(k==='cs')await q(sb.rpc('set_customer_customs',{p_cust:cid,p_ids:cs}));else await q(sb.rpc('set_customer_staff',{p_cust:cid,p_owner:owner,p_backups:bk}));
+    logAudit(what);toast('저장했습니다');await loadAll();render()}catch(e){toast('저장 실패: '+e.message);render()}}
+window.asRm=d=>asSave(d.c,d.k,a=>a.filter(x=>x!==d.u));
 function vUsers(){const self=DB?S.as:'u1';const staffish=users.filter(u=>u.role==='admin'||u.role==='staff');
   const fresh=users.filter(u=>u.role==='viewer'&&!customers.some(c=>isMineC(c,u.id))&&(u.note||!u.active||(u.created&&Date.now()-new Date(u.created).getTime()<14*864e5)));
   const row=u=>{const mine=customers.filter(c=>c.owner===u.id),bk=customers.filter(c=>(c.backups||[]).includes(u.id));const isNew=fresh.includes(u);
@@ -3572,10 +3618,11 @@ function vUsers(){const self=DB?S.as:'u1';const staffish=users.filter(u=>u.role=
       :ucSummary(u)}</td>
     <td><input type="checkbox" data-chg="active" data-u="${u.id}" ${u.active?'checked':''} ${u.id===self?'disabled':''} aria-label="${esc(u.name)} 계정 사용"></td>${DB&&me().role==='admin'?`<td class="u-auth">${authCell(u)}</td>`:''}</tr>`};
   if(DB&&me().role==='admin'&&!authInfo&&!authBusy&&!authErr)setTimeout(()=>authLoad(),0);
-  return header('사용자 관리')+`${fresh.length?`<div class="panel u-alert"><b>새로 가입한 사람 ${fresh.length}명</b> — 역할을 정해 주세요. 업무를 처리하려면 「담당자」로 바꾸고 고객사를 「부담당」 또는 「주담당」으로 누르면 됩니다.</div>`:''}
-  <div class="panel"><p class="lead" style="margin-top:0">역할: <b>관리자</b> 전체 처리·설정 · <b>담당자</b> 주담당·부담당 고객사 건만 처리(나머지는 조회) · <b>조회 전용</b> 전체 조회만(할 일 목록 포함, 처리 단추 없음) · <b>고객사</b> 소속 고객사 건만 조회<br>
-  「고객사 지정」을 누르면 <b>주담당 · 부담당 · 조회</b> 칸에 고객사 이름을 입력해 넣습니다(고객사가 많아도 이름 몇 글자로 찾기). 주담당은 고객사마다 한 명, 부담당은 여러 명 둘 수 있으며 부담당도 그 고객사 건을 똑같이 처리합니다(휴가·업무 백업). 「모든 고객사 조회」를 끄면 지정한 고객사만 그 사람 화면에 나옵니다.</p>
-  <div class="tw"><table><thead><tr><th>이름</th><th>메일</th><th>역할</th><th>담당 고객사 (주담당 · 부담당)</th><th>사용</th>${DB&&me().role==='admin'?`<th>로그인 ${tip('메일 인증: 가입 확인 메일의 링크를 눌렀는지 · 로그인이 안 되면 「가입 확인 처리」나 「임시 비밀번호」를 쓰세요')} <button class="lnk sm" data-act="authReload">새로 확인</button></th>`:''}</tr></thead><tbody>${[...users].sort((a,b)=>(fresh.includes(b)?1:0)-(fresh.includes(a)?1:0)).map(row).join('')}</tbody></table></div></div>
+  const ut=S.usTab||'assign';const utabs=`<div class="sub-tabs ct-tabs" style="margin:0 0 10px"><button class="ct-tab${ut==='assign'?' on':''}" data-act="usTab" data-t="assign">담당 배정</button><button class="ct-tab${ut==='users'?' on':''}" data-act="usTab" data-t="users">사용자 ${users.length}${fresh.length?` <span class="pill p-a">새 가입 ${fresh.length}</span>`:''}</button></div>`;
+  if(ut==='assign')return header('사용자 관리')+utabs+asView();
+  return header('사용자 관리')+utabs+`${fresh.length?`<div class="panel u-alert"><b>새로 가입한 사람 ${fresh.length}명</b> — 역할을 정해 주세요. 업무를 처리하려면 「담당자」로 바꾸고 고객사를 「부담당」 또는 「주담당」으로 누르면 됩니다.</div>`:''}
+  <div class="panel"><p class="muted sm" style="margin-top:0">역할: <b>관리자</b> 전체 처리·설정 · <b>담당자</b> 맡은 고객사 건 처리(나머지는 조회) · <b>조회 전용</b> 조회만 · <b>고객사</b> 소속 고객사 건만 조회. 맡은 일은 「담당 배정」 탭에서 바꿔요.</p>
+  <div class="tw"><table><thead><tr><th>이름</th><th>메일</th><th>역할</th><th>맡은 일 <span class="muted sm">(담당 배정에서 자동)</span></th><th>사용</th>${DB&&me().role==='admin'?`<th>로그인 ${tip('메일 인증: 가입 확인 메일의 링크를 눌렀는지 · 로그인이 안 되면 「가입 확인 처리」나 「임시 비밀번호」를 쓰세요')} <button class="lnk sm" data-act="authReload">새로 확인</button></th>`:''}</tr></thead><tbody>${[...users].sort((a,b)=>(fresh.includes(b)?1:0)-(fresh.includes(a)?1:0)).map(row).join('')}</tbody></table></div></div>
   ${DB&&me().role==='admin'?`<div class="panel"><h2>계정 만들기 <span class="muted sm">· 관리자</span></h2><p class="note" style="margin:0 0 8px">가입 절차 없이 바로 쓸 수 있는 계정을 만듭니다(메일 인증 완료 상태). 공용 관리자 계정(예: 팀 공용 메일)이나 고객사 사용자를 만들 때 씁니다. 임시 비밀번호는 본인에게 직접 알려 주고 로그인 뒤 바꾸게 하세요.</p>
     <div class="form"><label>메일<input id="acMail" placeholder="clinical_hj@hjcustoms.co.kr"></label><label>이름<input id="acName" placeholder="임상팀 관리자"></label>
     <label>역할<select id="acRole">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='admin'?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -4066,7 +4113,7 @@ async function pdbHarvest(){const key='cbm.pdbHarv';let done=new Set();try{done=
     await pdbLoadCodes(true);toast(`PDF ${paths.size}개를 읽어 새 코드 ${add}개를 대장에 넣었습니다`);pdbList()}
   catch(e){try{localStorage.setItem(key,JSON.stringify([...done]))}catch(x){}toast('실패: '+(/pdb_add_codes|function/i.test(e.message)?'upgrade-45.sql을 먼저 실행해 주세요':e.message))}}
 
-Object.assign(KITACT,{pdbOpen:d=>{S.pdbSerialOn=false;pdbOpen(d.doc)},pdbList:()=>{tabGo('certs');S.ctTab='device';if(S.ctView==='study')S.ctView='';S.devTab='pdb';render()},pdbF:d=>{S.pdbF=d.k;pdbList()},pdbSerialOn:()=>{S.pdbSerialOn=true;pdbOpen(S.pdbDoc)},
+Object.assign(KITACT,{invDel:d=>{closeModal();invDelOpen(invoices.find(x=>x.id===+d.id))},invDelGo:()=>invDelGo(),asRm:d=>asRm(d),usTab:d=>{S.usTab=d.t;render()},pdbOpen:d=>{S.pdbSerialOn=false;pdbOpen(d.doc)},pdbList:()=>{tabGo('certs');S.ctTab='device';if(S.ctView==='study')S.ctView='';S.devTab='pdb';render()},pdbF:d=>{S.pdbF=d.k;pdbList()},pdbSerialOn:()=>{S.pdbSerialOn=true;pdbOpen(S.pdbDoc)},
   pdbSug:d=>pdbSug(d.i),pdbSugAll:()=>pdbSug(0,true),pdbSave:()=>pdbSave(),pdbHarvest:()=>pdbHarvest(),
   pdbSet:d=>pdbSet(d.s),pdbSetAny:()=>{const s=document.getElementById('pdbAny').value;if(!s)return toast('바꿀 단계를 골라 주세요');
     let note=null;if(s==='해당 없음'){note=prompt('「해당 없음」 사유 (예: 이미 품목DB 있음, 다른 업체가 진행)','이미 품목DB 있음');if(note===null)return}
