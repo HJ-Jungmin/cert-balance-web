@@ -395,6 +395,10 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
   .cols{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.upc{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line,#ddd);cursor:default;white-space:nowrap}
+.upc i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.upc-ok{color:#1f7a4d;background:#eef8f2;border-color:#cfe9da}.upc-bad{color:#b42318;background:#fdeceb;border-color:#f5c6c2;font-weight:600}
+.upc-warn{color:#9a6200;background:#fff6e5;border-color:#f3dcae}.upc-off{color:#6b7280;background:#f4f5f7}
 </style>
 
 <div class="app">
@@ -708,6 +712,18 @@ async function qu(p,what){const d=await q(p.select());if(!d||!d.length)throw new
 // Supabase는 한 번에 1,000줄까지만 돌려주므로 나눠서 모두 읽습니다
 async function qa(mk,max=50){let out=[];for(let k=0;k<max;k++){const d=await q(mk().range(k*1000,k*1000+999));out=out.concat(d);if(d.length<1000)break}return out}
 let exHold=new Map();
+let pcStatus=[];
+// 유니패스 필증 자동 받기 PC 상태 (upgrade-78 · unipass-decl.py가 5분마다 보냄)
+function upDeclChip(){const r=pcStatus.find(x=>x.name==='unipass_decl');if(!r)return'';
+  const age=(Date.now()-new Date(r.at).getTime())/60000,hm=new Date().toTimeString().slice(0,5),wd=new Date().getDay(),work=wd>0&&wd<6&&hm>='07:30'&&hm<='20:00';
+  const d=r.detail||{},ago=age<1?'방금':age<60?`${Math.round(age)}분 전`:new Date(r.at).toTimeString().slice(0,5);
+  let cls='upc-ok',txt=`유니패스 필증 자동 · 오늘 ${d.today||0}건${d.pending?` · 대기 ${d.pending}`:''}`;
+  if(work&&age>20){cls='upc-bad';txt='유니패스 필증 PC 응답 없음'}
+  else if(r.state==='login'){cls='upc-bad';txt='유니패스 다시 로그인 필요'}
+  else if(r.state==='error'){cls='upc-warn';txt='유니패스 필증 받기 오류'}
+  else if(r.state==='off'){cls='upc-off';txt='유니패스 필증 자동 · 쉬는 중'}
+  const sk=(d.skipped||[]).map(x=>`${x.decl} ${x.why}`).join('\n');
+  return `<span class="upc ${cls}" title="${esc((r.note||'')+(d.pc?`\nPC: ${d.pc}`:'')+`\n마지막 확인: ${ago}`+(sk?`\n\n못 받은 건\n${sk}`:''))}"><i></i>${txt}</span>`}
 async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
   const pdbP=pdbLoad();const othP=othLoad();const siteP=sb.from('study_sites').select('*').then(({data,error})=>{sitesDb=!error;sites=(data||[]).map(r=>({study:r.study,site:r.site,name:r.name||'',aliases:r.aliases||[]}))},()=>{sitesDb=false});const holdP=sb.from('exempt_holds').select('*').then(({data})=>{exHold=new Map((data||[]).map(x=>[x.id,x.hold_bl]))},()=>{});
   const [pr,cu,st,dc,ex,iv,de,ks,ho,rm,mb,au,us,ik,vk,fr,sp,kg]=await Promise.all([
@@ -722,6 +738,7 @@ async function loadAll(){S.loadedAt=new Date().toTimeString().slice(0,5);
     q(sb.from('forward_routes').select('*').order('customer_id').order('name')).catch(()=>[]),
     q(sb.from('sync_pending').select('*').order('updated_at',{ascending:false})).catch(()=>[]),q(sb.from('kpi_segments').select('*')).catch(()=>null)]);
   await holdP;await pdbP;await othP;await siteP;
+  try{const {data,error}=await sb.from('pc_status').select('*');pcStatus=error?[]:(data||[])}catch(e){pcStatus=[]}
   syncPending.length=0;(sp||[]).forEach(r=>syncPending.push(r));
   kpiSegDb=!!kg;fill(kpiSegs,kg&&kg.length?kg.map(r=>({id:r.id,cust:r.customer_id||'*',k:r.seg,n:r.name,a:r.start_ev,b:r.end_ev,sort:r.sort??100,on:r.active!==false})):SEG_DEFAULT.map(x=>({...x})));
   fill(users,pr.map(r=>({id:r.id,name:r.name,email:r.email,role:r.role,customer:r.customer_id,active:r.active,note:r.signup_note||'',created:r.created_at||null,viewCusts:Array.isArray(r.view_custs)?r.view_custs:null,away:!!r.away,awayNote:r.away_note||'',sig:r.mail_sig||''})));
@@ -1608,7 +1625,7 @@ function renderNav(){
   const bs=document.getElementById('brandSub');if(bs)bs.textContent=CFG.companyName?CFG.companyName:(DB?'':'시제품 · 예시 데이터');
   if(DB){document.querySelector('.viewas').innerHTML=`<label>로그인</label><div><b>${esc(u.name)}</b> <span class="muted">· ${ROLES[u.role]}</span></div><button class="btn sm" data-act="logout">로그아웃</button>${u.role==='admin'||u.role==='staff'?` <button class="lnk sm" data-act="uAway" data-u="${u.id}" data-on="${u.away?0:1}" title="휴가 등으로 자리를 비우면 켜세요. 그동안 내가 요건 주담당인 고객사 회신은 부담당이 보냅니다">${u.away?'부재 중 · 끝내기':'부재로 표시'}</button>`:''}`;return}
   document.getElementById('asSel').innerHTML=users.filter(x=>x.active).map(x=>`<option value="${x.id}" ${x.id===S.as?'selected':''}>${esc(x.name)} · ${ROLES[x.role]}${x.customer?' ('+esc(cust(x.customer).short)+')':''}</option>`).join('')}
-function header(title,extra){return `<div class="top"><div><h1>${title}</h1><div class="meta"><span>기준 시각 <span class="mono">${iso(NOW).replace('T',' ')}</span></span>${DB?'':'<span class="sample">예시 데이터 · 시뮬레이션</span>'}<span>${esc(me().name)} · ${ROLES[me().role]}</span>${DB?`<button class="reload" data-act="reload" title="최신 데이터로 새로 고침 (검색칸에서 Enter를 눌러도 됨)"${S.reloading?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>${S.reloading?'불러오는 중…':'새로 고침'}${S.loadedAt?` <span class="muted">${S.loadedAt}</span>`:''}</button>`:''}</div></div><div class="bar">${extra||''}</div></div>`}
+function header(title,extra){return `<div class="top"><div><h1>${title}</h1><div class="meta"><span>기준 시각 <span class="mono">${iso(NOW).replace('T',' ')}</span></span>${DB?'':'<span class="sample">예시 데이터 · 시뮬레이션</span>'}<span>${esc(me().name)} · ${ROLES[me().role]}</span>${DB?upDeclChip():''}${DB?`<button class="reload" data-act="reload" title="최신 데이터로 새로 고침 (검색칸에서 Enter를 눌러도 됨)"${S.reloading?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>${S.reloading?'불러오는 중…':'새로 고침'}${S.loadedAt?` <span class="muted">${S.loadedAt}</span>`:''}</button>`:''}</div></div><div class="bar">${extra||''}</div></div>`}
 function custChips(){const vc=visCust();if(vc.length<2)return '';const cur=vc.find(c=>c.id===S.cust);return `<div class="bar cust-sel"><label class="cust-dd"><span class="muted sm">고객사</span>${cur?`<span class="cb c${cur.color}" aria-hidden="true"></span>`:''}<select data-chg="custSel" aria-label="고객사 선택"><option value="">전체 고객사</option>${vc.map(c=>`<option value="${esc(c.id)}" ${S.cust===c.id?'selected':''}>${esc(c.short)}${c.name&&c.name!==c.short?` · ${esc(c.name)}`:''}</option>`).join('')}</select></label></div>`}
 const inScope=cid=>visCust().some(c=>c.id===cid)&&(!S.cust||S.cust===cid);
 
