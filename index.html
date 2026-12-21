@@ -712,7 +712,7 @@ const DB=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase);
 /* 운영 시작일: 이날 이전에 받은 메일은 할 일에 넣지 않음 (config.js의 startDate로 바꿀 수 있음) */
 const START=CFG.startDate||(DB?'2026-12-01':null);// 시작일 전 메일이라도 아직 처리 안 된 건(판독·확인·차감·발급 대기)은 할 일에 보임 — 숨으면 직접 등록할 때 「이미 있음」만 뜸
 const LIVE_OLD=['판독 대기','확인 필요','차감 대기','잔량 부족','확인서 없음','발급 필요','발급 신청'];
-const live=i=>!START||new Date(i.received)>=new Date(START+'T00:00:00')||LIVE_OLD.includes(i.status);
+const live=i=>!START||new Date(i.received)>=new Date(START+'T00:00:00')||LIVE_OLD.includes(i.status)||(i.confirmed&&new Date(i.confirmed)>=new Date(START+'T00:00:00'));
 const sb=DB?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey):null;
 const tz=v=>v?iso(new Date(v)):null;
 const fill=(arr,rows)=>{arr.length=0;rows.forEach(r=>arr.push(r))};
@@ -1987,7 +1987,7 @@ const dayOf=v=>{if(!v)return '';const t=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(
 function vTodo(){
   const u=me();const ro=u.role==='viewer';const since=(()=>{const d=new Date(NOW);d.setHours(0,0,0,0);d.setDate(d.getDate()-29);return d})();const show='prog';const tab=ro?'flow':(S.todoTab||'list');
   const inPeriod=i=>!since||new Date(i.received)>=since;
-  const base0=invoices.filter(i=>live(i)&&inScope(i.cust)&&(!S.cust||i.cust===S.cust));
+  const base0=invoices.filter(i=>(live(i)||(S.todoQ||'').trim())&&inScope(i.cust)&&(!S.cust||i.cust===S.cust));
   const tc=S.todoCat||'all';const inCat=i=>tc==='all'||(tc==='device'?['device','none'].includes(catOf(i)):catOf(i)===tc);
   const base=base0.filter(inCat);
   const cchip=(k,l)=>{const n=base0.filter(i=>needsAction(i)&&(k==='all'||(k==='device'?['device','none'].includes(catOf(i)):catOf(i)===k))).length;return `<button class="chip ${tc===k?'on':''}" data-act="todoCat" data-k="${k}">${l} <span class="muted">${n}</span></button>`};
@@ -3396,7 +3396,7 @@ function invItemsDetail(i,all){const ed=canEdit(i.cust);const uq=a=>[...new Set(
   const devRow=x=>`<div class="rv-li dt-li"><div class="rv-nm">${catOf(x)==='drug'&&x.drug?esc(drugName(x))+`<div class="muted sm">${esc([x.drug.batch&&'Batch '+x.drug.batch,x.drug.expiry&&'유효 '+x.drug.expiry,x.drug.std_no&&'표준통관예정보고 '+x.drug.std_no+(x.drug.std_valid?` (~${x.drug.std_valid})`:'')].filter(Boolean).join(' · '))}</div>`:`${esc(x.model||'—')}`}${!one&&x.study?` <span class="mono muted sm">${esc(x.study)}</span>`:''}${kitsOfInv(x.id).length?`<div class="muted sm">${kitsOfInv(x.id).map(k=>`${esc(k.kit)} ${k.qty}`).join(' · ')}</div>`:''}</div>
     <span class="mono rv-qv">${x.qty??'—'}</span><span class="kchips"><span class="kchip kc-dev on">${catL(x)}</span></span>
     <div>${pill(x.status)}${issueHint(x,true)}${usedParts(x).length?`<div class="mono sm">${usedParts(x).map(p=>`${DB&&(exempts.find(e=>e.id===p.id)||{}).pdfPath?`<button class="lnk mono" data-act="exOpen" data-id="${esc(p.id)}" title="수입요건면제확인서 PDF 열기 · ${esc(p.id)}">📄 ${esc(exMgmt(p.id))}</button>`:esc(exMgmt(p.id))}${p.docNo?` <span class="muted">(${esc(p.docNo)})</span>`:''}${p.qty?` × ${p.qty}`:''}`).join('<br>')}</div>`:''}</div>
-    <div class="dt-act">${needsAction(x)?actionFor(x):''}${ed&&all.length>1&&undoLabel(x,true)?` <button class="lnk sm" data-act="undo" data-id="${x.id}" data-item="1" title="이 품목만 되돌리기: ${esc(undoLabel(x,true))}">↶ 이 품목만</button>`:''}</div></div>`;
+    <div class="dt-act">${needsAction(x)?actionFor(x):''}${ed&&all.length>1&&undoLabel(x,true)?` <button class="lnk sm" data-act="undo" data-id="${x.id}" data-item="1" title="이 품목만 되돌리기: ${esc(undoLabel(x,true))}">↶ 이 품목만</button>`:''}${ed&&all.length>1&&ROW_DEL.includes(x.status)?` <button class="lnk sm" style="color:var(--crit)" data-act="rowDel" data-id="${x.id}" title="인보이스에 없는 품목(예: Kit 구성품을 잘못 읽은 줄)이면 이 줄만 지웁니다 · 사유는 삭제 이력에 남음">✕ 줄 지우기</button>`:''}</div></div>`;
   const host=all.find(x=>x.nonreq&&x.nonreq.length)||i;const st=othState(i);
   const nr=(host.nonreq||[]).map((x,k)=>({...x,k})).filter(x=>!x.req&&!nrSkip(x)).sort((a,b)=>(a.i>=0?a.i:1e6+a.k)-(b.i>=0?b.i:1e6+b.k));
   const nrRow=x=>{const ks=nrKinds(x);const unk=!x.known&&!x.kind&&!nrSrc(x);
@@ -3411,6 +3411,14 @@ function invItemsDetail(i,all){const ed=canEdit(i.cust);const uq=a=>[...new Set(
   <div class="rv-items dt-items2"><div class="rv-lh dt-li"><span>품명 · 모델명</span><span>수량</span><span>요건</span><span>상태 · 확인서</span><span>처리</span></div>
   ${dev.map(devRow).join('')}${nr.map(nrRow).join('')}${!dev.length&&!nr.length?'<p class="muted sm" style="margin:6px 8px">품목이 없습니다</p>':''}</div>
   ${dev.filter(x=>x.status==='잔량 부족').map(shortBox).join('')}`}
+// 품목 줄 하나만 지우기 (upgrade-85) · 차감이 남아 있는 줄은 서버가 거절
+const ROW_DEL=['판독 대기','확인 필요','확인서 없음','차감 대기','잔량 부족','발급 필요'];
+async function rowDel(id){const x=invoices.find(v=>v.id===id);if(!x)return;
+  const why=prompt(`「${x.model||'품목'} × ${x.qty??''}」 줄을 이 운송장에서 지웁니다.\n지우는 사유를 적어 주세요 (예: Kit 구성품을 잘못 읽음)`,'Kit 구성품을 품목으로 잘못 읽음');if(why==null)return;if(!why.trim()){toast('사유를 적어 주세요');return}
+  try{await q(sb.rpc('delete_invoice_rows',{p_ids:[id],p_reason:why.trim()}));const k=invoices.findIndex(v=>v.id===id);if(k>=0)invoices.splice(k,1);toast('줄을 지웠습니다 · 이력관리 › 삭제 이력에 남았습니다');
+    const rest=invoices.find(v=>v.carrier===x.carrier&&v.bl===x.bl&&v.cust===x.cust);if(rest)openDetail(rest);else closeModal();render()}
+  catch(e){toast('실패: '+(/delete_invoice_rows|function/i.test(e.message)?'upgrade-85.sql을 먼저 실행해 주세요':e.message))}}
+Object.assign(KITACT,{rowDel:d=>rowDel(+d.id)});
 // 잔량 부족: 어떤 수입요건면제확인서에서 몇 개가 모자란지 (차감 순서 · 먼저 받은 차감 대기 몫 포함)
 function shortBox(x){const cands=exCands(x.study,x.model,x);const k=mkey(x.model),rcv=String(x.received||'9999');
   const head=`<b>잔량 부족 · ${esc(shortModel(x.model))} × ${x.qty}</b> <span class="muted mono">${esc(x.study||'')}</span>`;
