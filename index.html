@@ -4163,6 +4163,7 @@ function kmMissing(r){const cid=pdbCustOf(r);const c=cust(cid)||{};const m=[];if
   const accId=Number((c.siteAcc||{}).kmdia);const a=siteAccs.find(x=>x.id===accId);if(!a)m.push('협회 계정');else if(!a.saved)m.push('협회 비밀번호(PC 저장)');
   const k=kmContact(cid);if(!k)m.push('요건 주담당');else if(!k.u.phone)m.push(k.u.name+' 전화번호');return m}
 function kmCell(r){const ed=canEdit(pdbCustOf(r));const p=KD_PILL[r.kd];
+  if(r.kd==='임시저장'&&r.status!=='신청 필요')return '<span class="muted sm" title="협회에 제출되어 진행 중입니다">제출됨</span>';
   if(p){const tip=r.kd==='실패'?r.kdNote:p[2];
     return `<span class="pill ${p[0]}" title="${esc(tip)}">${p[1]}</span>${r.kd==='임시저장'&&r.receipt?`<div class="mono sm">${esc(r.receipt)}</div>`:''}${r.kd==='실패'&&r.kdNote?`<div class="sm" style="color:var(--crit);max-width:220px">${esc(r.kdNote.slice(0,80))}</div>`:''}
       ${ed&&r.kd==='세번부호 필요'?`<div><button class="btn sm" data-act="kmHs" data-doc="${esc(r.doc)}">세번부호 넣기</button></div>`:''}
