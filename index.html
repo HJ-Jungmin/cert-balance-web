@@ -710,7 +710,9 @@ const newMailPool=[
 const CFG=window.APP_CONFIG||{};if(CFG.supabaseUrl)CFG.supabaseUrl=String(CFG.supabaseUrl).trim().replace(/\/(rest|auth)\/v1\/?$/,'').replace(/\/+$/,'');if(CFG.supabaseAnonKey)CFG.supabaseAnonKey=String(CFG.supabaseAnonKey).trim();
 const DB=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase);
 /* 운영 시작일: 이날 이전에 받은 메일은 할 일에 넣지 않음 (config.js의 startDate로 바꿀 수 있음) */
-const START=CFG.startDate||(DB?'2026-12-01':null);const live=i=>!START||new Date(i.received)>=new Date(START+'T00:00:00');
+const START=CFG.startDate||(DB?'2026-12-01':null);// 시작일 전 메일이라도 아직 처리 안 된 건(판독·확인·차감·발급 대기)은 할 일에 보임 — 숨으면 직접 등록할 때 「이미 있음」만 뜸
+const LIVE_OLD=['판독 대기','확인 필요','차감 대기','잔량 부족','확인서 없음','발급 필요','발급 신청'];
+const live=i=>!START||new Date(i.received)>=new Date(START+'T00:00:00')||LIVE_OLD.includes(i.status);
 const sb=DB?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey):null;
 const tz=v=>v?iso(new Date(v)):null;
 const fill=(arr,rows)=>{arr.length=0;rows.forEach(r=>arr.push(r))};
