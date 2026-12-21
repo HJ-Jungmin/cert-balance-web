@@ -406,6 +406,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .dv-cno{color:var(--accent,#2563eb);font-weight:700;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;font-size:inherit;text-align:left}.dv-cno:hover{text-decoration:underline}.dv-doc{font-size:13px}
 .iss-ex .db-t th,.iss-ex .db-t td{padding:5px 6px;font-size:12px}
 .dv-xm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-box{margin:10px 0 4px;padding:10px 12px;border:1px solid #f3c2c2;background:#fff7f7;border-radius:10px}.sb-box .rv-up-t{width:100%}
 </style>
 
 <div class="app">
@@ -3406,7 +3407,24 @@ function invItemsDetail(i,all){const ed=canEdit(i.cust);const uq=a=>[...new Set(
   const dd=ed?all.filter(x=>x.status==='차감 대기'&&issueOf(x.study)!=='per_ship'):[];
   return `<div class="dt-h2" style="margin-top:10px"><h4 class="dt-h" style="margin:0">인보이스 품목</h4><span class="muted sm">AI 판독 확인과 같은 내용 · 요건 버튼을 바꾸면 기억해 다음부터 자동</span><span class="grow"></span>${dd.length>1?`<button class="btn sm pri" data-act="deductAll" data-ids="${dd.map(x=>x.id).join(',')}" title="차감 대기인 품목을 한 번에 차감합니다">차감 대기 ${dd.length}개 모두 차감</button>`:''}</div>${top}
   <div class="rv-items dt-items2"><div class="rv-lh dt-li"><span>품명 · 모델명</span><span>수량</span><span>요건</span><span>상태 · 확인서</span><span>처리</span></div>
-  ${dev.map(devRow).join('')}${nr.map(nrRow).join('')}${!dev.length&&!nr.length?'<p class="muted sm" style="margin:6px 8px">품목이 없습니다</p>':''}</div>`}
+  ${dev.map(devRow).join('')}${nr.map(nrRow).join('')}${!dev.length&&!nr.length?'<p class="muted sm" style="margin:6px 8px">품목이 없습니다</p>':''}</div>
+  ${dev.filter(x=>x.status==='잔량 부족').map(shortBox).join('')}`}
+// 잔량 부족: 어떤 수입요건면제확인서에서 몇 개가 모자란지 (차감 순서 · 먼저 받은 차감 대기 몫 포함)
+function shortBox(x){const cands=exCands(x.study,x.model,x);const k=mkey(x.model),rcv=String(x.received||'9999');
+  const head=`<b>잔량 부족 · ${esc(shortModel(x.model))} × ${x.qty}</b> <span class="muted mono">${esc(x.study||'')}</span>`;
+  if(!cands.length)return `<div class="sb-box">${head}<p class="sm" style="margin:4px 0 0">이 연구·모델로 사용 가능한 유효한 수입요건면제확인서가 없습니다 (모두 만료 · 다 씀 · 차단). 새로 발급받아야 합니다.</p></div>`;
+  const prev=invoices.filter(v=>v.study===x.study&&mkey(v.model)===k&&v.status==='차감 대기'&&(!siteMode(x.study)||invSite(v)===invSite(x))&&v.id!==x.id&&!(x.bl&&v.bl===x.bl&&v.carrier===x.carrier)&&String(v.received||'')<rcv).sort((a,b)=>String(a.received).localeCompare(String(b.received)));
+  const pre=prev.reduce((a,v)=>a+(+v.qty||0),0);let hold=pre,need=+x.qty||0;
+  const rows=cands.map(e=>{const r=remain(e);const h=Math.min(r,hold);hold-=h;const left=Math.max(r-h,0);const take=Math.min(left,need);need-=take;const ua=upAvail(e);return {e,r,h,left,take,ua}});
+  const tot=rows.reduce((a,z)=>a+z.left,0),short=Math.max((+x.qty||0)-tot,0);
+  const upLow=rows.filter(z=>z.ua!=null&&z.ua<z.r);
+  return `<div class="sb-box">${head} <span class="pill p-c">${short?`${short}개 모자람`:'유니패스 잔량이 모자람'}</span>
+    <p class="sm" style="margin:4px 0 6px">사용 가능 잔량 합계 <b>${tot}</b>개 < 요청 <b>${x.qty}</b>개${pre?` · 먼저 받은 차감 대기 ${prev.length}건(${pre}개)이 먼저 씁니다`:''}</p>
+    <table class="rv-up-t"><thead><tr><th>수입요건면제확인서 (관리번호)</th><th>발급번호</th><th>유효기간</th><th class="num">발급</th><th class="num">사용</th><th class="num">대기 몫</th><th class="num">사용 가능</th><th>유니패스</th></tr></thead><tbody>
+    ${rows.map(z=>`<tr${z.left<=0?' style="color:var(--muted)"':''}><td class="mono">${DB&&z.e.pdfPath?`<button class="lnk mono" data-act="exOpen" data-id="${esc(z.e.id)}" title="PDF 열기">📄 ${esc(exMgmt(z.e.id))}</button>`:esc(exMgmt(z.e.id))}</td><td class="mono sm">${esc(z.e.docNo||'—')}</td><td class="mono sm">${esc(z.e.expiry||'')}</td>
+      <td class="num">${z.e.qty}</td><td class="num">${z.e.used}</td><td class="num">${z.h||''}</td><td class="num"><b style="${z.left<=0?'color:var(--crit)':''}">${z.left}</b></td><td class="sm">${z.ua==null?'<span class="muted">조회 전</span>':z.ua<z.r?`<span style="color:var(--crit)">잔량 ${z.ua}</span>`:`잔량 ${z.ua}`}</td></tr>`).join('')}</tbody></table>
+    ${prev.length?`<p class="sm" style="margin:6px 0 0;color:var(--warn)">먼저 쓰는 차감 대기: ${prev.map(v=>`<button class="lnk" data-act="detail" data-id="${v.id}">${esc(fmtAwb(v.bl)||v.inv||'')} × ${v.qty}</button>`).join(', ')}</p>`:''}
+    ${upLow.length?`<p class="sm" style="margin:6px 0 0;color:var(--crit)">유니패스 잔량이 시스템보다 적은 면제확인서: ${upLow.map(z=>esc(exMgmt(z.e.id))).join(', ')}</p>`:''}</div>`}
 // 선적서류 모으기: 인보이스 → 요건(수입요건면제확인서 · 전기·전파 확인서·필증(스티커) · 올린 요건 서류) → 수입신고필증
 function shipDocs(i){const g=clrG(i);const out=[];const add=(k,name,path)=>{if(path&&!out.some(x=>x.path===path))out.push({k,name:name||String(path).split('/').pop(),path})};
   for(const x of g)add('인보이스',x.attachment||'',x.pdfPath);
