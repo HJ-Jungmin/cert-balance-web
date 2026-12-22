@@ -4391,8 +4391,10 @@ async function othSave(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const
   const row={kind:k,customer_id:cid,study,items,qty:+g('othQty')||items.reduce((a,x)=>a+(+x.qty||0),0)||null,status:st,
     apply_no:g('othApply')||null,cert_no:g('othCert')||null,approval_no:g('othAppr')||null,issued:g('othIss')||null,sticker_from:sf||null,sticker_to:sf?s2:null,sticker_n:n,
     issued_at:st==='발급'?new Date().toISOString():null};if(g('othApd'))row.applied_at=g('othApd')+'T09:00:00+09:00';
-  const old=d.o?others.find(x=>x.id===+d.o):null;
+  // 새로 넣을 때 같은 종류 · 같은 신청번호(하이픈 무시)가 이미 있으면 그 건을 고침
+  const old=d.o?others.find(x=>x.id===+d.o):(()=>{const a=nNo((document.getElementById('othApply')||{}).value);return a?others.find(x=>x.kind===k&&nNo(x.applyNo)===a)||null:null})();
   if(i&&!old){row.carrier=i.carrier;row.bl=i.bl;row.awbs=[awbKey(i)]}
+  if(i&&old&&!d.o)row.awbs=[...new Set([...(old.awbs||[]),awbKey(i)])];
   if(!DB){toast('예시 화면에서는 저장되지 않습니다');return}
   const safe=s=>s.replace(/[^A-Za-z0-9_.\-]/g,'_');const dir=i?`others/${safe(i.carrier||'etc')}/${safe(i.bl||'no-awb-'+i.id)}`:`others/study/${safe(study||'etc')}`;
   try{for(const [fid,col] of [['othPdfF','pdf_path'],['othStF','sticker_path']]){const f=(document.getElementById(fid).files||[])[0];if(!f)continue;
@@ -4492,11 +4494,13 @@ async function othBulk(files){if(!DB)return toast('예시 화면에서는 쓸 �
   for(let i=0;i<othBulkRows.length;i+=3)await Promise.all(othBulkRows.slice(i,i+3).map(work));
   othBulkPair();othBulkRender()}
 // 필증(스티커) PDF를 같은 확인서에 붙이기: 번호 범위가 겹치거나 파일 이름이 같은 묶음
+// 신청번호 · 승인번호 · 확인번호는 하이픈 · 띄어쓰기를 빼고 비교 (S0736-26-0006TC = S0736260006TC)
+const nNo=v=>String(v||'').replace(/[^0-9A-Za-z]/g,'').toUpperCase();
 function othBulkPair(){const certs=othBulkRows.filter(r=>r.p&&!r.p.sticker);for(const s of othBulkRows.filter(r=>r.p&&r.p.sticker)){
     const ov=c=>c.p.sf&&s.p.sf&&!(s.p.st<c.p.sf||(c.p.st||c.p.sf)<s.p.sf);const key=x=>x.p.stem.replace(/필증|확인서|면제|스티커|sticker|label/gi,'').replace(/[_\s]+/g,'_');
     const c=certs.find(ov)||certs.find(c=>key(c)===key(s)&&c.p.kind!=='conf');
     if(c){c.sticker=s;s.pairOf=c.name}else{const o=others.find(o=>o.stFrom&&!(s.p.st<o.stFrom||(o.stTo||o.stFrom)<s.p.sf));if(o)s.toOther=o.id}}
-  for(const c of certs){const p=c.p;const o=others.find(o=>o.kind===p.kind&&((p.approval&&o.approvalNo===p.approval)||(p.certNo&&o.certNo===p.certNo)||(p.apply&&o.applyNo===p.apply)));c.match=o?o.id:null}}
+  for(const c of certs){const p=c.p;const o=others.find(o=>o.kind===p.kind&&((p.approval&&nNo(o.approvalNo)===nNo(p.approval))||(p.certNo&&nNo(o.certNo)===nNo(p.certNo))||(p.apply&&nNo(o.applyNo)===nNo(p.apply))));c.match=o?o.id:null}}
 function othBulkRender(){const rows=othBulkRows;const busy=rows.some(r=>!['읽음','실패'].includes(r.st));
   const cell=(r,k,ph,w)=>`<input class="mono sm ob-in" data-n="${esc(r.name)}" data-k="${k}" value="${esc((r.p||{})[k]??'')}" placeholder="${ph}" style="width:${w||120}px">`;
   openModal(`<h3>전기·전파 면제확인서 PDF 일괄 등록</h3><p class="note">확인서 PDF와 필증(스티커) PDF를 함께 고르면 번호·수량·품명·필증 번호를 읽어 짝을 맞춥니다. 읽은 값이 틀리면 칸에서 고친 뒤 저장하세요. 승인번호가 있으면 저장 뒤 유니패스에서 잔량·발급일을 다시 확인합니다.</p>
