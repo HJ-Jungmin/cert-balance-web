@@ -1387,6 +1387,9 @@ function nrDel(d){const i=invoices.find(x=>x.id===+d.id);const x=i&&(i.nonreq||[
 function mkey(m){const s=String(m||'').toLowerCase();const t=s.match(/type\s*(\d)\s*i/);return t?'vials-type'+t[1]+'i':s.replace(/[^a-z0-9가-힣]/g,'')}
 /* 요건 전달 메일: 회사 표준 양식 (인사말 + 한 줄 표) */
 const REPLY_GREETING='안녕하세요,\n\n해당 건 수입 요건 전달 드리니 수입 통관 진행 부탁드립니다.';
+// 요건 비대상 품목만 있는 운송장: 요건 서류 없이 통관 진행 안내
+const REPLY_GREETING_NONE='안녕하세요,\n\n해당 건은 수입 요건 비대상 품목으로, 별도 요건 서류 없이 수입 통관 진행 부탁드립니다.';
+const onlyNonReq=i=>{const ss=[i,...sibs(i)];return ss.length>0&&ss.every(x=>catOf(x)==='none')};
 // 같은 운송장의 품목(여러 줄)은 한 메일에 모아 보냅니다
 function sibs(i){return i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust&&['차감 완료','요건 비대상','전달 대기',...OTH_ST].includes(x.status)):[i]}
 // 고객사별 요건 전달 메일 양식 (고객사 관리 › 요건 전달 메일 양식)
@@ -1397,7 +1400,7 @@ const MAIL_COLS=[['awb','운송장번호','ship'],['study','연구번호','ship'
 const MAIL_COL_HEAD={awb:'운송장',study:'연구번호',site:'SITE',carrier:'쿠리어',inv:'인보이스',consignee:'수취처',model:'모델',cert:'시험용의료기기확인서',mgmt:'관리번호',doc:'발급번호',qty:'수량',exp:'유효기간'};
 function mailTpl(cid){const t=(cust(cid)||{}).mailTpl||{};const ref=MAIL_REF[t.ref]?t.ref:'doc';
   const cols=Array.isArray(t.cols)&&t.cols.length?MAIL_COLS.map(c=>c[0]).filter(k=>t.cols.includes(k)):['awb','study','carrier',...(ref==='mgmt'?['mgmt']:ref==='both'?['mgmt','doc']:['doc'])];
-  return {subj:t.subj||'',greeting:t.greeting||REPLY_GREETING,ref,head:!!t.head,cols,site:SITE_RULE[t.site]?t.site:'auto'}}
+  return {subj:t.subj||'',greeting:t.greeting||REPLY_GREETING,greetingNone:t.greetingNone||REPLY_GREETING_NONE,ref,head:!!t.head,cols,site:SITE_RULE[t.site]?t.site:'auto'}}
 // SITE: ① 인보이스 Site 번호(JANSSEN "Site - KR10002") ② 병원명 대문자 약자(ROCHE: Seoul National University Hospital → SNUH)
 const SITE_RULE={auto:'인보이스 Site 번호, 없으면 병원명 약자',no:'인보이스 Site 번호만',hosp:'병원명 대문자 약자'};
 const HOSP_RE=/(hospital|\bhos\b|hosp\b|medical|center|centre|university|clinic|institute|병원|의료원)/i;
@@ -1477,7 +1480,7 @@ function openReply(i){if(!canReply(i.cust)){const sd=replySender(i.cust);return 
     <label>참조 (쉼표로 구분)${(()=>{const sm=studyMail(i);return sm.has?` <span class="muted sm">· 연구 ${esc(sm.nos.join(', '))}에 저장된 담당자</span>`:sm.nos.length?` <span class="muted sm">· 연구 ${esc(sm.nos.join(', '))}에 저장된 참조 없음</span>`:''})()}<input id="rpCc" value="${esc(studyMail(i).cc)}" data-orig="${esc(studyMail(i).cc)}"></label>
     ${studyMail(i).nos.length?`<label class="sm"><span><input type="checkbox" id="rpSave"> 이 받는 사람·참조를 연구 <b class="mono">${esc(studyMail(i).nos.join(', '))}</b>에 저장 (다음 메일부터 자동으로 채움)</span></label>`:`<p class="muted sm" style="margin:0">이 운송장은 연구번호를 몰라 참조를 저장할 수 없습니다 (인보이스 Protocol ${esc(i.docProto||'없음')}). 고객사 관리 › 연구에 이 Protocol을 「다른 이름」으로 넣으면 다음부터 기억합니다.</p>`}
     <label>제목<input id="rpSubj" value="${esc(f.subj)}"></label>
-    <label>인사말 <span class="muted sm">(고객사 관리 › 요건 전달 메일 양식에서 고객사별로 바꿀 수 있음)</span><textarea id="rpBody" rows="${fx?7:4}" style="width:100%">${esc(fxLine+mailFill(i,mt.greeting))}</textarea></label>
+    <label>인사말 <span class="muted sm">(고객사 관리 › 요건 전달 메일 양식에서 고객사별로 바꿀 수 있음)</span><textarea id="rpBody" rows="${fx?7:4}" style="width:100%">${esc(fxLine+mailFill(i,onlyNonReq(i)?mt.greetingNone:mt.greeting))}</textarea></label>${onlyNonReq(i)?'<p class="muted sm" style="margin:-4px 0 0">요건 비대상 품목만 있는 운송장이라 「요건 비대상 안내」 인사말을 넣었습니다.</p>':''}
     ${sigField('rpSig',me().id,'(표 아래 맨 끝에 붙음)')}
     <div><b class="sm">첨부</b>${(()=>{const a=DB?replyAtts(i):[];return `<ul class="sm" style="margin:4px 0 6px;padding-left:18px">${a.filter(x=>x.kind==='invoice').map(x=>`<li>인보이스 <span class="mono">${esc(x.name)}</span> (자동 첨부)</li>`).join('')||`<li style="color:var(--warn)">인보이스 파일 없음${DB?'':' (예시 화면)'}</li>`}${a.filter(x=>x.kind==='req').map(x=>`<li>${esc(x.name)} (자동 첨부)</li>`).join('')}</ul>`})()}
       <label class="sm">요건 서류 추가 (수입요건면제확인서 PDF 등, 여러 개 선택 가능)<input id="rpFiles" type="file" multiple></label></div>
@@ -3990,11 +3993,12 @@ function mtplForm(cid){const c=cust(cid);if(!c)return;const t=mailTpl(cid);
       <p class="muted sm" style="margin:4px 0 0">면제확인서를 여러 장 쓴 건은 「면제확인서별」 항목이 줄마다 나오고, 운송장번호 같은 운송장 항목은 칸을 합쳐 한 번만 나옵니다.</p></fieldset>
     <label>제목 <span class="muted sm">(비우면 「FW: 원래 제목」 / 「RE: 원래 제목」)</span><input id="mtSubj" value="${esc(t.subj)}" placeholder="[{AWB}] {연구번호} 수입 요건 전달" data-live="1" data-chg="mtplPrev" data-c="${cid}"></label>
     <label>인사말<textarea id="mtGreet" rows="5" style="width:100%" data-live="1" data-chg="mtplPrev" data-c="${cid}">${esc(t.greeting)}</textarea></label>
+    <label>인사말 · 요건 비대상만 있는 운송장 <span class="muted sm">(품목이 모두 요건 비대상일 때 대신 씀)</span><textarea id="mtGreetNone" rows="4" style="width:100%">${esc(t.greetingNone)}</textarea></label>
     ${tplSigField(me().id,'mtplPrev',cid)}</div>
   <div class="note" style="margin:0">미리보기 ${sample?`· 최근 건 <span class="mono">${esc(sample.bl||'')}</span> 기준`:'· 예시 값'}</div>
   <div id="mtPrev" style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff"></div>
   <div class="bar"><button class="btn" data-act="mtplReset" data-c="${cid}">회사 기본으로</button><span class="grow"></span><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="mtplSave" data-c="${cid}">저장</button></div>`,'wide');mtplPrev(cid)}
-function mtplRead(){const g=id=>document.getElementById(id);const cols=[...document.querySelectorAll('.mtCol:checked')].map(x=>x.value);return {cols:cols.length?cols:['awb'],head:g('mtHead').checked,site:g('mtSite').value,subj:g('mtSubj').value.trim(),greeting:g('mtGreet').value.trim()||REPLY_GREETING}}
+function mtplRead(){const g=id=>document.getElementById(id);const cols=[...document.querySelectorAll('.mtCol:checked')].map(x=>x.value);return {cols:cols.length?cols:['awb'],head:g('mtHead').checked,site:g('mtSite').value,subj:g('mtSubj').value.trim(),greeting:g('mtGreet').value.trim()||REPLY_GREETING,greetingNone:(g('mtGreetNone')?g('mtGreetNone').value.trim():'')||REPLY_GREETING_NONE}}
 function mtplPrev(cid){const box=document.getElementById('mtPrev');if(!box)return;const c=cust(cid);const old=c.mailTpl;c.mailTpl=mtplRead();
   try{const i=invoices.filter(x=>x.cust===cid&&x.status==='차감 완료').sort((a,b)=>String(b.received).localeCompare(String(a.received)))[0]||{cust:cid,bl:'546600000000',carrier:'FedEx',study:(studies.find(s=>s.cust===cid)||{}).no||'STUDY',subject:'원래 제목'};
     const t=mailTpl(cid);box.innerHTML=`<div class="sm" style="margin-bottom:6px"><b>제목</b> ${esc(t.subj?mailFill(i,t.subj):'FW: '+(i.subject||i.bl))}</div>`+(i.id?reqMailHtml(i,mailFill(i,t.greeting)):mailFill(i,t.greeting).split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join('')+'<p class="muted sm">(차감 완료된 건이 없어 표는 실제 건에서 보입니다)</p>'+sigHtml((document.getElementById('tplSig')||{}).value||''))}finally{c.mailTpl=old}}
