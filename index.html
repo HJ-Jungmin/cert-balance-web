@@ -1448,7 +1448,11 @@ function studyMailSave(i,to,cc,target){const sm=studyMail(i);const grp=i.groupAd
   logAudit(`연구 ${sm.nos.join(', ')} 요건 메일 참조 저장: ${ccs||'없음'}`)}
 // 연구별 받는 사람·참조 (고객사 관리 › 연구별 메일 받는 사람·참조, 또는 메일 보낼 때 저장)
 const mailList=s=>[...new Set(String(s||'').split(/[,;\s]+/).map(x=>x.trim()).filter(x=>/@/.test(x)))];
-function studyMail(i){const ss=(sibs(i).length?sibs(i):[i]);const nos=[...new Set(ss.map(x=>x.study).filter(Boolean))];const st=nos.map(n=>studies.find(s=>s.no===n)).filter(Boolean);
+// 품목에 연구번호가 없을 때(요건 비대상 등) 인보이스의 Protocol(예: 42113CRD3001)로 연구를 찾음 → 77242113CRD3001
+function protoStudy(i){const p=String(i.docProto||'').toUpperCase().replace(/\s/g,'');if(p.length<6)return '';
+  const cs=studies.filter(s=>s.cust===i.cust);const hit=cs.find(s=>s.no.toUpperCase()===p)||cs.find(s=>(s.aliases||[]).some(a=>String(a).toUpperCase()===p))||cs.filter(s=>s.no.toUpperCase().endsWith(p));
+  return Array.isArray(hit)?(hit.length===1?hit[0].no:''):(hit?hit.no:'')}
+function studyMail(i){const ss=(sibs(i).length?sibs(i):[i]);let nos=[...new Set(ss.map(x=>x.study).filter(Boolean))];if(!nos.length){const ps=ss.map(protoStudy).find(Boolean);if(ps)nos=[ps]}const st=nos.map(n=>studies.find(s=>s.no===n)).filter(Boolean);
   const tos=[...new Set(st.map(s=>s.mailTo).filter(Boolean))];return {nos,to:tos.length===1?tos[0]:'',cc:mailList(st.map(s=>s.mailCc).join(',')).join(', '),has:st.some(s=>s.mailTo||s.mailCc)}}
 function targetFields(i,t){const sm=studyMail(i);return t==='group'?{to:sm.to||i.groupAddr||(mailboxes.find(m=>m.cust===i.cust)||{}).addr||'',subj:'FW: '+(i.subject||i.bl)}:{to:i.sender||'',subj:'RE: '+(i.subject||i.bl)}}
 // 요건 전달 메일 첨부: 같은 운송장 건들의 인보이스 + 사용한 면제확인서 PDF(등록돼 있으면) + 이전에 올린 요건 서류
@@ -1471,7 +1475,7 @@ function openReply(i){if(!canReply(i.cust)){const sd=replySender(i.cust);return 
   <div class="form" style="grid-template-columns:1fr">
     <label>받는 사람<input id="rpTo" type="email" value="${esc(f.to)}"></label>
     <label>참조 (쉼표로 구분)${(()=>{const sm=studyMail(i);return sm.has?` <span class="muted sm">· 연구 ${esc(sm.nos.join(', '))}에 저장된 담당자</span>`:sm.nos.length?` <span class="muted sm">· 연구 ${esc(sm.nos.join(', '))}에 저장된 참조 없음</span>`:''})()}<input id="rpCc" value="${esc(studyMail(i).cc)}" data-orig="${esc(studyMail(i).cc)}"></label>
-    ${studyMail(i).nos.length?`<label class="sm"><span><input type="checkbox" id="rpSave"> 이 받는 사람·참조를 연구 <b class="mono">${esc(studyMail(i).nos.join(', '))}</b>에 저장 (다음 메일부터 자동으로 채움)</span></label>`:''}
+    ${studyMail(i).nos.length?`<label class="sm"><span><input type="checkbox" id="rpSave"> 이 받는 사람·참조를 연구 <b class="mono">${esc(studyMail(i).nos.join(', '))}</b>에 저장 (다음 메일부터 자동으로 채움)</span></label>`:`<p class="muted sm" style="margin:0">이 운송장은 연구번호를 몰라 참조를 저장할 수 없습니다 (인보이스 Protocol ${esc(i.docProto||'없음')}). 고객사 관리 › 연구에 이 Protocol을 「다른 이름」으로 넣으면 다음부터 기억합니다.</p>`}
     <label>제목<input id="rpSubj" value="${esc(f.subj)}"></label>
     <label>인사말 <span class="muted sm">(고객사 관리 › 요건 전달 메일 양식에서 고객사별로 바꿀 수 있음)</span><textarea id="rpBody" rows="${fx?7:4}" style="width:100%">${esc(fxLine+mailFill(i,mt.greeting))}</textarea></label>
     ${sigField('rpSig',me().id,'(표 아래 맨 끝에 붙음)')}
