@@ -988,6 +988,7 @@ function act(a,d){
   case 'nrT':{const i=invoices.find(x=>x.id===+d.id);const x=i&&(i.nonreq||[])[+d.k];if(!x)return;let ks=nrKinds(x);if(d.v==='none')ks=[];else ks=ks.includes(d.v)?ks.filter(v=>v!==d.v):[...ks,d.v];nrKindSet(d.id,d.k,ks.join(','));return}
   case 'othForm':othForm(d);return;
   case 'undo':undoStep(d);return;
+  case 'fixAll':fixAll(d);return;
   case 'ucEdit':ucEdit(d.u);return;
   case 'uAway':uAway(d.u,d.on==='1');return;
   case 'ucSave':ucSave(d.u);return;
@@ -3387,7 +3388,7 @@ function openDetail(i){if(!i)return;tabMark(i.id);const all=i.bl?invoices.filter
   openModal(`<h3>운송장 상세 · 진행 현황</h3>
   <div class="rv-awb dt-stick"><span class="rv-car">${esc(i.carrier||'')}</span><span class="mono rv-no">${esc(fmtAwb(i.bl))||'운송장 번호 없음'}</span>${i.bl?`<button class="btn sm" data-act="copyAwb" data-v="${esc(i.bl)}">복사</button>`:''}<span class="grow"></span>${docBtns(i)}${CB(i.cust,true)}</div>
   <div class="info-g dt-mail">${[['보낸 사람',i.sender],['받은 주소',i.groupAddr],['메일 제목',i.subject]].map(([k,v])=>`<div class="info-c"><span>${k}</span><b class="sm" title="${esc(v||'')}">${esc(v||'—')}</b></div>`).join('')}</div>
-  <div class="bar dt-acts" style="margin:0">${canEdit(i.cust)&&undoLabel(i)?`<button class="btn sm" data-act="undo" data-id="${i.id}" title="잘못 누른 단계를 한 단계 되돌립니다: ${esc(undoLabel(i))}">↶ 되돌리기 <span class="muted">(${esc(undoLabel(i))})</span></button> `:''}${canEdit(i.cust)&&extRows(all).length?`<button class="btn sm" data-act="extClose" data-id="${i.id}" title="요건 전달 기록 없이 이미 수리된 건입니다. 메일·Tracker로 처리된 건이면 차감 없이 닫습니다">✓ 이미 수리됨 · 차감 없이 닫기</button> `:''}${canEdit(i.cust)&&all.some(x=>x.status==='이전 처리 완료')?`<button class="btn sm" data-act="extReopen" data-id="${i.id}" title="잘못 닫았으면 닫기 전 상태로 되살립니다">↶ 이전 처리 완료 되살리기</button> `:''}${all.some(x=>x.fixReason&&!x.sent)?`<span class="pill p-c" title="${esc((all.find(x=>x.fixReason)||{}).fixReason)}">정정 중</span> `:''}${catOf(i)!=='device'?`<span class="pill ${catOf(i)==='drug'?'p-w':'p-a'}">${esc(rt?rt.name:CAT_NAME[catOf(i)])}</span>${canEdit(i.cust)?` <button class="btn sm" data-act="catReset" data-id="${i.id}" title="잘못 분류한 경우 의료기기 요건 건으로 되돌리고 품목을 다시 확인합니다">구분 되돌리기</button>`:''}`:''}</div>
+  <div class="bar dt-acts" style="margin:0">${canEdit(i.cust)&&undoLabel(i)?`<button class="btn sm" data-act="undo" data-id="${i.id}" title="잘못 누른 단계를 한 단계 되돌립니다: ${esc(undoLabel(i))}">↶ 되돌리기 <span class="muted">(${esc(undoLabel(i))})</span></button> ${undoLabel(i)!=='확인 완료 → 확인 필요'?`<button class="btn sm pri" data-act="fixAll" data-id="${i.id}" title="전달·차감·확인을 한 번에 되돌리고 판독 확인 창을 엽니다. 품목을 고친 뒤 확인 → 차감 → [정정] 메일로 다시 보냅니다">✎ 품목 정정 (한 번에)</button> `:''}`:''}${canEdit(i.cust)&&extRows(all).length?`<button class="btn sm" data-act="extClose" data-id="${i.id}" title="요건 전달 기록 없이 이미 수리된 건입니다. 메일·Tracker로 처리된 건이면 차감 없이 닫습니다">✓ 이미 수리됨 · 차감 없이 닫기</button> `:''}${canEdit(i.cust)&&all.some(x=>x.status==='이전 처리 완료')?`<button class="btn sm" data-act="extReopen" data-id="${i.id}" title="잘못 닫았으면 닫기 전 상태로 되살립니다">↶ 이전 처리 완료 되살리기</button> `:''}${all.some(x=>x.fixReason&&!x.sent)?`<span class="pill p-c" title="${esc((all.find(x=>x.fixReason)||{}).fixReason)}">정정 중</span> `:''}${catOf(i)!=='device'?`<span class="pill ${catOf(i)==='drug'?'p-w':'p-a'}">${esc(rt?rt.name:CAT_NAME[catOf(i)])}</span>${canEdit(i.cust)?` <button class="btn sm" data-act="catReset" data-id="${i.id}" title="잘못 분류한 경우 의료기기 요건 건으로 되돌리고 품목을 다시 확인합니다">구분 되돌리기</button>`:''}`:''}</div>
   <div style="overflow-x:auto">${steps(i)}</div>
   ${siteMode(i.study)?(()=>{const v=invSite(i);return `<p class="note" style="margin:4px 0;${v?'':'color:var(--crit)'}">기관(SITE) ${tip('기관별 확인서 연구입니다. 이 기관의 시험용의료기기확인서에 딸린 수입요건면제확인서에서만 차감합니다.')}: <b>${v?esc(siteLabel(i.study,v)):'모름 — 차감하지 않음'}</b> <span class="muted sm">· 인보이스 SITE ${esc(i.siteNo||'—')} · 수취처 ${esc(String(i.siteHosp||i.consignee||'—').split(/\r?\n/)[0].slice(0,60))}</span>${canEdit(i.cust)&&!i.sent?` <button class="btn sm" data-act="invSite" data-id="${i.id}">${v?'기관 바꾸기':'기관 고르기'}</button>`:''}</p>`})():''}
   ${issBox(i,all)}${invItemsDetail(i,all)}
@@ -4280,6 +4281,15 @@ async function undoStep(d){const i=invoices.find(x=>x.id===+d.id);if(!i)return;c
   if(r===null)return;if(!DB){toast('예시 화면에서는 되돌리지 않습니다');return}
   try{const res=await q(sb.rpc('undo_step',{p_id:i.id,p_item:item,p_reason:r.trim()||null}));toast(`되돌렸습니다: ${res}`);await loadAll();const n=invoices.find(x=>x.id===i.id);if(n&&!document.getElementById('modal').hidden)openDetail(n);else render()}
   catch(e){toast('되돌리지 못했습니다: '+(/undo_step|function/i.test(e.message)?'upgrade-51.sql을 먼저 실행해 주세요':e.message))}}
+// 품목 정정 (한 번에): 요건 전달 → 차감 → 확인 을 차례로 모두 되돌린 뒤 판독 확인 창을 바로 엶 (빠진 kit 추가 등 · 12-30)
+async function fixAll(d){const i=invoices.find(x=>x.id===+d.id);if(!i)return;const steps0=[];
+  {const l=undoLabel(i);if(l.startsWith('요건'))steps0.push('요건 전달 취소 (다시 보낼 때 제목에 [정정])');if(l.startsWith('요건')||l.startsWith('차감')||sibs(i).concat(i).some(x=>x.status==='차감 완료'))steps0.push('차감 취소 (수량을 면제확인서에 되돌림)');steps0.push('판독 확인 단계로');}
+  const r=prompt(`품목 정정 · ${i.carrier} ${fmtAwb(i.bl)||''}\n\n한 번에 되돌립니다:\n${steps0.map((x,k)=>`${k+1}. ${x}`).join('\n')}\n\n끝나면 판독 확인 창이 열립니다. 빠진 품목을 넣고 확인 → 차감 → 회신 순서로 다시 진행하세요.\n\n정정 사유 (메일 기록에 남습니다)`,'품목 누락');
+  if(r===null)return;if(!DB){toast('예시 화면에서는 되돌리지 않습니다');return}
+  const done=[];try{for(let k=0;k<4;k++){const n=invoices.find(x=>x.id===i.id)||i;const l=undoLabel(n);if(!l)break;
+      const res=await q(sb.rpc('undo_step',{p_id:i.id,p_item:false,p_reason:r.trim()||'품목 정정'}));done.push(res);await loadAll();if(res==='확인 완료 → 확인 필요')break}}
+  catch(e){toast('정정 준비 중 멈췄습니다'+(done.length?` (${done.join(' · ')} 까지 됨)`:'')+': '+e.message);render();return}
+  closeModal();render();const n=invoices.find(x=>x.id===i.id);toast(`되돌렸습니다: ${done.join(' · ')||'되돌릴 단계 없음'} · 품목을 고쳐 주세요`);if(n)openReview(n)}
 /* ---------- 적합성평가 · 전기용품 면제 (한 운송장 안의 다른 요건, UNIPASS 신청) ----------
    품목마다 요건 종류: 의료기기(차감 · 품목 줄) / conf 적합성평가 / elec 전기용품 / 비대상
    인보이스의 비요건 목록(nonreq_items)에 kind를 붙여 표시하고, 확인서는 other_certs에 운송장 단위로 기록 */
