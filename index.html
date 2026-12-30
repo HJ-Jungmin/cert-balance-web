@@ -4646,9 +4646,11 @@ async function othBulkSave(){const er=document.getElementById('obErr');const err
   catch(e){err(/other_certs|relation/i.test(e.message)?'upgrade-48·49.sql을 먼저 실행해 주세요':e.message)}}
 
 // 요건 메일 표 줄 · 첨부
-function othMailParts(i){const out=[];const st=othState(i);for(const k in st){const g=st[k];for(const o of g.certs.filter(o=>o.status==='발급')){
-    const its=g.items.filter(x=>(o.items||[]).some(y=>nrTerm(y.desc)===nrTerm(x.desc)));const use=its.length?its:g.items;
-    for(const x of use)out.push({oth:true,model:x.desc,cert:OTH[o.kind].full+(stRange(o)?` · 필증 ${stRange(o)}`:''),mgmt:o.applyNo||o.certNo,doc:o.approvalNo||o.certNo,qty:x.qty!=null?x.qty:o.qty,exp:''})}}return out}
+function othMailParts(i){const out=[];const done=new Set();const st=othState(i);for(const k in st){const g=st[k];for(const o of g.certs.filter(o=>o.status==='발급')){
+    // 확인서가 실제로 덮는 품목만 (모델명 · 제품명으로 맞춘 결과) · 한 품목은 요건마다 한 번만 — 품목 × 확인서 전부 나열되던 중복 (12-30)
+    const use=((g.cmap&&g.cmap.get(o.id))||[]).filter(x=>!done.has(k+'|'+nrTerm(x.desc)));use.forEach(x=>done.add(k+'|'+nrTerm(x.desc)));
+    for(const x of use)out.push({oth:true,model:x.desc,cert:OTH[o.kind].full+(stRange(o)?` · 필증 ${stRange(o)}`:''),mgmt:o.applyNo||o.certNo,doc:o.approvalNo||o.certNo,qty:x.qty!=null?x.qty:o.qty,exp:''})}}
+  const ord=new Map(othItems(i).map((x,j)=>[nrTerm(x.desc),j]));return out.sort((a,b)=>(ord.get(nrTerm(a.model))??99)-(ord.get(nrTerm(b.model))??99))}
 function othAtts(i){const out=[];for(const o of othCertsOf(i).filter(o=>o.status==='발급')){if(o.pdfPath)out.push({kind:'req',name:`${OTH[o.kind].full}_${(o.applyNo||o.approvalNo||o.certNo||o.id)}.pdf`.replace(/[\\/:*?"<>|]/g,'_'),path:o.pdfPath});
   if(o.stickerPath)out.push({kind:'req',name:`${OTH[o.kind].n}_필증_${(o.stFrom||o.certNo||o.id)}.pdf`.replace(/[\\/:*?"<>|]/g,'_'),path:o.stickerPath})}return out}
 
