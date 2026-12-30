@@ -4387,7 +4387,7 @@ const othNo=o=>o.applyNo?`신청 ${o.applyNo}`:o.approvalNo?`승인 ${o.approval
 // 이 운송장에 아직 연결 안 된, 미리 신청·발급한 확인서 (같은 고객사 · 같은 연구 · 품명이 맞는 것 먼저)
 function othCands(i,k){const s=othState(i);const studs=[...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))];
   const all=others.filter(o=>o.kind===k&&o.cust===i.cust&&!othSameAwb(o,i)&&!chemMatch(o,i)&&(k==='chem'||!o.study||!studs.length||studs.some(sn=>String(o.study).includes(sn)))&&!(o.up&&o.up.remain===0)&&(k==='chem'||!(o.awbs||[]).length||o.up&&o.up.remain>0));
-  const g=s[k]||{};const pend=(g.pending&&g.pending.length?g.pending:g.items)||[];const hit=all.filter(o=>(o.items||[]).some(y=>pend.some(x=>othHit(y.desc,x.desc))));
+  const g=s[k]||{};const pend=(g.pending&&g.pending.length?g.pending:g.items)||[];const hit=all.filter(o=>(o.items||[]).some(y=>pend.some(x=>othHitY(y,x.desc))));
   return (hit.length?hit:all).sort((a,b)=>String(a.applyNo||a.approvalNo).localeCompare(String(b.applyNo||b.approvalNo)))}
 const othCertsOf=i=>others.filter(o=>othSameAwb(o,i)||chemMatch(o,i));
 // 이 운송장에서 적합성평가·전기용품 요건이 붙은 품목 (같은 품명은 한 번)
@@ -4410,7 +4410,9 @@ function othAssign(g,i){const m=new Map();const rest=[];for(const o of g.certs){
     const left=g.items.filter(x=>!done.has(nrTerm(x.desc)));const fr=rest.filter(o=>st==='발급'?o.status==='발급':o.status!=='발급'&&!m.has(o.id));
     fr.forEach((o,j)=>{if(j>=left.length)return;m.set(o.id,j===fr.length-1?left.slice(j):[left[j]])})}
   return m}
-function othCovers(o,items){if(!(o.items||[]).length)return items.length===1?items:[];const h=items.filter(x=>o.items.some(y=>othHit(y.desc,x.desc)));return h.length?h:items.length===1?items:[]}
+// 확인서 품목은 모델명(desc)과 제품명 · 기기 명칭(name) 둘 다 봄 — 「2271」 + 「Video Encoder with cable …」
+const othHitY=(y,inv)=>othHit(y.desc,inv)||(!!y.name&&othHit(y.name,inv));
+function othCovers(o,items){if(!(o.items||[]).length)return items.length===1?items:[];const h=items.filter(x=>o.items.some(y=>othHitY(y,x.desc)));return h.length?h:items.length===1?items:[]}
 const othPending=i=>Object.values(othState(i)).some(g=>g.st!=='발급');
 function othPills(i){const s=othState(i);return Object.entries(s).map(([k,g])=>`<span class="pill ${g.st==='발급'?'p-g':g.st==='신청'?'p-n':OTH[k].c}" title="${esc(OTH[k].full)} · ${esc(g.items.map(x=>x.desc).join(', '))}">${OTH[k].n} ${g.st==='발급'?'✓':g.st==='신청'?'발급 대기':'신청 필요'}${g.items.length>1?' '+g.items.length:''}</span>`).join(' ')}
 const stRange=o=>o.stFrom?`${o.stFrom}${o.stTo&&o.stTo!==o.stFrom?' ~ '+o.stTo:''}${o.stN?` (${o.stN}장)`:''}`:'';
@@ -4491,6 +4493,7 @@ async function othSave(d){const i=d.id?invoices.find(x=>x.id===+d.id):null;const
   const items=document.getElementById('chemRows')?cr:i?[...document.querySelectorAll('.oth-it:checked')].map(x=>({desc:x.dataset.desc,qty:+x.dataset.qty||null}))
     :g('othItems').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)\s*[×xX*]\s*(\d+)\s*(?:EA|개|ea)?$/);return m?{desc:m[1].trim(),qty:+m[2]}:{desc:l,qty:null}});
   if(!items.length)return err('대상 품목을 하나 이상 넣어 주세요');
+  if(o)items.forEach(y=>{const old=(o.items||[]).find(z=>nrTerm(z.desc)===nrTerm(y.desc));if(old&&old.name&&!y.name)y.name=old.name}); // 확인서 제품명(기기 명칭) 유지
   const study=k==='chem'?null:i?([...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))].join(', ')||null):g('othStudy').toUpperCase()||null;
   const cid=i?i.cust:(g('othCust')||d.cust||((studies.find(x=>x.no===study)||{}).cust)||'');if(!cid)return err(k==='chem'?'고객사를 골라 주세요':'연구번호를 넣어 주세요 (고객사를 알아야 합니다)');
   const st=g('othSt');const sf=g('othSf').toUpperCase(),s2=(g('othSt2')||g('othSf')).toUpperCase();
@@ -4548,7 +4551,7 @@ function chemTable(list,ed){return `<div class="tw"><table class="db-t"><thead><
 function othTable(list,ed){const today=new Date().toISOString().slice(0,10);
   return `<div class="tw"><table class="db-t oth-t"><thead><tr><th>신청일</th><th>신청번호</th><th>종류</th><th>품목</th><th>상태</th><th>발급번호</th><th>발급일</th><th>운송장</th><th>유니패스</th><th></th></tr></thead><tbody>${list.map(o=>{const aw=othAwbs(o);const ad=othApplied(o);const wait=ad?Math.max(0,Math.round((Date.parse(today)-Date.parse(ad))/864e5)):null;
     return `<tr><td class="mono sm">${esc(ad||'—')}</td><td class="mono sm">${esc(o.applyNo||'—')}</td><td><b class="sm">${OTH[o.kind].n}</b></td>
-    <td class="sm" style="white-space:normal;min-width:180px">${esc((o.items||[]).map(y=>y.desc+(y.qty?' × '+y.qty:'')).join(', '))}${o.study?`<div class="muted mono">${esc(o.study)}</div>`:''}</td>
+    <td class="sm" style="white-space:normal;min-width:180px">${(o.items||[]).map(y=>esc(y.desc+(y.qty?' × '+y.qty:''))+(y.name?` <span class="muted">· ${esc(y.name)}</span>`:'')).join(', ')}${o.study?`<div class="muted mono">${esc(o.study)}</div>`:''}</td>
     <td><span class="pill ${o.status==='발급'?'p-g':'p-n'}">${o.status==='발급'?'발급':'발급 대기'}</span></td>
     <td class="mono sm">${esc(o.certNo||'—')}${o.approvalNo?`<div class="muted">승인 ${esc(o.approvalNo)}</div>`:''}${stRange(o)?`<div class="muted">필증 ${esc(stRange(o))}</div>`:''}</td>
     <td class="mono sm">${esc(o.issued||'—')}</td>
@@ -4576,7 +4579,7 @@ function othParse(text,fname){const T=String(text||'').replace(/\r/g,'').replace
   const kor=[...T.matchAll(/(20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g)].map(m=>`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`);
   const issued=kor.length?kor[kor.length-1]:ds.length?ds[ds.length-1]:'';
   const qty=+(g(/수\s*량\s*[:：|]?\s*([\d,]+)\s*(?:EA|개|SET|대|PCS|UNIT)?/i).replace(/,/g,''))||null;
-  const model=g(/모델\s*명\s*[:：|]?\s*([^\n|]{2,})/);const product=g(/(?:제품\s*명|기자재\s*명|품\s*명|기기\s*명)\s*[:：|]?\s*([^\n|]{2,})/);
+  const model=g(/모델\s*명\s*[:：|]?\s*([^\n|]{2,})/);const dev=g(/기기의\s*명칭[^\n]*\n\s*(?:\(?거래\s*품명\)?\s*\n\s*)?([^\n]{2,})/);let product=dev||g(/(?:제품\s*명|기자재\s*명|기기\s*명)\s*[:：|]?\s*([^\n|]{2,})/)||g(/품\s*명\s*[:：|]?\s*([^\n|]{2,})/);if(/^\d+\s*\/\s*\d+$|^\(?거래/.test(product))product='';
   const stem=String(fname||'').replace(/\.pdf$/i,'');const sm=stem.toUpperCase().match(/^([0-9A-Z]{6,})/);
   const study=(sm&&studies.find(x=>x.no.toUpperCase()===sm[1]))?sm[1]:(studies.find(x=>T.toUpperCase().includes(x.no.toUpperCase()))||{}).no||'';
   if(kind==='chem'){ // 화학물질 확인명세서(화학물질관리법 시행규칙 별지 제1호서식): 접수번호 · 발급일 · 제품명 · 모델ㆍ규격
@@ -4588,7 +4591,7 @@ function othParse(text,fname){const T=String(text||'').replace(/\r/g,'').replace
     let al=stem;if(sid)al=al.slice(al.toUpperCase().indexOf(sid.toUpperCase())+sid.length);al=al.replace(/[가-힣]+/g,' ').replace(/^[\d._\s-]+/,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
     {const tk=al.split(' ');if(tk.length>1&&chemKey(prod+mdl).includes(chemKey(tk[0])))al=tk.slice(1).join(' ')}
     return {kind,sticker:false,alias:al.length>=4?al:'',apply:'',approval:'',certNo:no,sf:'',st:'',n:null,issued,qty:null,desc:[prod,mdl&&mdl!==prod?`(${mdl})`:''].filter(Boolean).join(' ').slice(0,120),product:prod,model:mdl,hs,study:sid,stem}}
-  return {kind,sticker,apply,approval,certNo,sf,st,n:sf?stCount(sf,st||sf):null,issued,qty,desc:(model||product||'').replace(/\s+/g,' ').trim().slice(0,120),product,study,stem}}
+  return {kind,sticker,apply,approval,certNo,sf,st,n:sf?stCount(sf,st||sf):null,issued,qty,desc:(model||product||'').replace(/\s+/g,' ').trim().slice(0,120),product:String(product||'').replace(/\s+/g,' ').trim().slice(0,120),study,stem}}
 let othBulkRows=[];
 function othBulkPick(){const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf';inp.multiple=true;inp.onchange=()=>{if(inp.files&&inp.files.length)othBulk([...inp.files])};inp.click()}
 async function othBulk(files){if(!DB)return toast('예시 화면에서는 쓸 수 없습니다');othBulkRows=files.slice(0,30).map(f=>({f,name:f.name,st:'대기'}));othBulkRender();
@@ -4631,7 +4634,7 @@ async function othBulkSave(){const er=document.getElementById('obErr');const err
       const st=chem?{cust:st0?st0.cust:obCust(p),no:st0?st0.no:null}:st0;
       if(!st)return err(`${r.name}: 연구번호를 넣어 주세요 (등록된 연구여야 합니다)`);if(chem&&!st.cust)return err(`${r.name}: 고객사를 골라 주세요`);
       const sf=String(p.sf||'').toUpperCase(),s2=String(p.st||p.sf||'').toUpperCase();
-      const row={kind:p.kind,customer_id:st.cust,study:st.no,items:[{desc:p.desc||p.product||OTH[p.kind].n,qty:p.qty||null},...(p.alias?[{desc:p.alias,qty:null}]:[])],qty:p.qty||null,status:(p.approval||p.certNo)?'발급':'신청',
+      const row={kind:p.kind,customer_id:st.cust,study:st.no,items:[{desc:p.desc||p.product||OTH[p.kind].n,...(p.kind!=='chem'&&p.product&&chemKey(p.product)!==chemKey(p.desc)?{name:p.product}:{}),qty:p.qty||null},...(p.alias?[{desc:p.alias,qty:null}]:[])],qty:p.qty||null,status:(p.approval||p.certNo)?'발급':'신청',
         apply_no:p.apply||null,cert_no:p.certNo||null,approval_no:p.approval||null,issued:/^\d{4}-\d{2}-\d{2}$/.test(p.issued||'')?p.issued:null,
         sticker_from:sf||null,sticker_to:sf?s2:null,sticker_n:sf?stCount(sf,s2):null,pdf_path:r.path,issued_at:(p.approval||p.certNo)?new Date().toISOString():null};
       if(r.sticker)row.sticker_path=r.sticker.path;
