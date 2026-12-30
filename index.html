@@ -4534,24 +4534,27 @@ function othBulkPair(){const certs=othBulkRows.filter(r=>r.p&&!r.p.sticker);for(
     const c=certs.find(ov)||certs.find(c=>key(c)===key(s)&&c.p.kind!=='conf');
     if(c){c.sticker=s;s.pairOf=c.name}else{const o=others.find(o=>o.stFrom&&!(s.p.st<o.stFrom||(o.stTo||o.stFrom)<s.p.sf));if(o)s.toOther=o.id}}
   for(const c of certs){const p=c.p;const o=others.find(o=>o.kind===p.kind&&((p.approval&&nNo(o.approvalNo)===nNo(p.approval))||(p.certNo&&nNo(o.certNo)===nNo(p.certNo))||(p.apply&&nNo(o.applyNo)===nNo(p.apply))));c.match=o?o.id:null}}
+const obCust=p=>{const st=studies.find(x=>x.no.toUpperCase()===String(p.study||'').toUpperCase());return p.cust||(st&&st.cust)||(S.cust&&S.cust!=='all'?S.cust:'')||((customers.find(c=>canEdit(c.id))||{}).id||'')};
 function othBulkRender(){const rows=othBulkRows;const busy=rows.some(r=>!['읽음','실패'].includes(r.st));
   const cell=(r,k,ph,w)=>`<input class="mono sm ob-in" data-n="${esc(r.name)}" data-k="${k}" value="${esc((r.p||{})[k]??'')}" placeholder="${ph}" style="width:${w||120}px">`;
-  openModal(`<h3>전기·전파 면제확인서 PDF 일괄 등록</h3><p class="note">확인서 PDF와 필증(스티커) PDF를 함께 고르면 번호·수량·품명·필증 번호를 읽어 짝을 맞춥니다. 읽은 값이 틀리면 칸에서 고친 뒤 저장하세요. 승인번호가 있으면 저장 뒤 유니패스에서 잔량·발급일을 다시 확인합니다.</p>
-  <div class="tw"><table class="db-t"><thead><tr><th>파일</th><th>종류</th><th>연구번호</th><th>품명 × 수량</th><th>확인번호 · 신청번호 · 승인번호</th><th>발급일</th><th>필증(스티커)</th><th>저장</th></tr></thead><tbody>
+  openModal(`<h3>전기·전파 면제확인서 · 화학물질확인명세서 PDF 일괄 등록</h3><p class="note">확인서 PDF와 필증(스티커) PDF를 함께 고르면 번호·수량·품명·필증 번호를 읽어 짝을 맞춥니다. 읽은 값이 틀리면 칸에서 고친 뒤 저장하세요. 승인번호가 있으면 저장 뒤 유니패스에서 잔량·발급일을 다시 확인합니다.</p>
+  <div class="tw"><table class="db-t"><thead><tr><th>파일</th><th>종류</th><th>연구번호 <span class="muted sm">(화학물질: 고객사)</span></th><th>품명 × 수량</th><th>확인번호 · 신청번호 · 승인번호</th><th>발급일</th><th>필증(스티커)</th><th>저장</th></tr></thead><tbody>
   ${rows.map(r=>{const p=r.p;if(!p)return `<tr><td class="sm">${esc(r.name)}</td><td colspan="7" class="sm">${r.st==='실패'?`<span style="color:var(--crit)">실패: ${esc(r.err||'')}</span>`:esc(r.st)+'…'}</td></tr>`;
     if(p.sticker)return `<tr><td class="sm">${esc(r.name)}</td><td><b>필증</b></td><td colspan="4" class="sm muted">${r.pairOf?`→ ${esc(r.pairOf)}에 붙임`:r.toOther?'→ 이미 등록된 확인서에 붙임':'<span style="color:var(--warn)">짝 확인서를 못 찾음 · 확인서 PDF도 함께 고르세요</span>'}</td><td class="mono sm">${esc(p.sf)}${p.st&&p.st!==p.sf?' ~ '+esc(p.st):''} (${p.n||'?'}장)</td><td class="sm">${r.pairOf||r.toOther?'✓':'—'}</td></tr>`;
     return `<tr><td class="sm">${esc(r.name)}</td><td><select class="ob-in sm" data-n="${esc(r.name)}" data-k="kind"><option value="conf" ${p.kind==='conf'?'selected':''}>적합성평가</option><option value="chem" ${p.kind==='chem'?'selected':''}>화학물질</option><option value="elec" ${p.kind==='elec'?'selected':''}>전기용품</option></select></td>
-      <td>${cell(r,'study','95597528ASH2001',130)}</td><td>${cell(r,'desc','품명',170)} × ${cell(r,'qty','수량',50)}</td>
+      <td>${p.kind==='chem'?`<select class="ob-in sm" data-n="${esc(r.name)}" data-k="cust" title="화학물질은 연구번호 없이 품목명으로 이 고객사의 모든 운송장에 씁니다">${customers.filter(c=>canEdit(c.id)).map(c=>`<option value="${esc(c.id)}" ${c.id===obCust(p)?'selected':''}>${esc(c.short||c.name)}</option>`).join('')}</select><div class="muted sm">연구번호 없어도 됨 · 품목명으로 연결</div>`:cell(r,'study','95597528ASH2001',130)}</td><td>${cell(r,'desc','품명',170)} × ${cell(r,'qty','수량',50)}</td>
       <td>${cell(r,'certNo','확인번호',120)}<br>${cell(r,'apply','신청번호',120)}<br>${cell(r,'approval','승인번호(16자리)',140)}</td><td>${cell(r,'issued','2026-11-13',96)}</td>
       <td class="mono sm">${cell(r,'sf','K…',100)} ~ ${cell(r,'st','K…',100)}${r.sticker?'<div class="muted">필증 PDF 짝 ✓</div>':''}</td>
       <td class="sm">${r.match?'<span class="pill p-n">기존 갱신</span>':'<span class="pill p-g">새로 등록</span>'}</td></tr>`}).join('')}</tbody></table></div>
   <p class="note" id="obErr" hidden style="color:var(--crit)"></p>
   <div class="bar" style="justify-content:flex-end"><button class="btn" data-act="close">닫기</button><button class="btn pri" data-act="othBulkSave" ${busy||!rows.some(r=>r.p)?'disabled':''}>${busy?'읽는 중…':'모두 저장'}</button></div>`,'wide')}
 document.addEventListener('input',e=>{const el=e.target.closest('.ob-in');if(!el)return;const r=othBulkRows.find(x=>x.name===el.dataset.n);if(r&&r.p)r.p[el.dataset.k]=el.dataset.k==='qty'?(+el.value||null):el.value.trim()});
-document.addEventListener('change',e=>{const el=e.target.closest('select.ob-in');if(!el)return;const r=othBulkRows.find(x=>x.name===el.dataset.n);if(r&&r.p)r.p.kind=el.value});
+document.addEventListener('change',e=>{const el=e.target.closest('select.ob-in');if(!el)return;const r=othBulkRows.find(x=>x.name===el.dataset.n);if(r&&r.p){r.p[el.dataset.k||'kind']=el.value;if(el.dataset.k==='kind')othBulkRender()}});
 async function othBulkSave(){const er=document.getElementById('obErr');const err=m=>{er.textContent=m;er.hidden=false};const ids=[];let n=0;
-  try{for(const r of othBulkRows.filter(r=>r.p&&!r.p.sticker)){const p=r.p;const study=String(p.study||'').toUpperCase();const st=studies.find(x=>x.no.toUpperCase()===study);
-      if(!st)return err(`${r.name}: 연구번호를 넣어 주세요 (등록된 연구여야 합니다)`);
+  try{for(const r of othBulkRows.filter(r=>r.p&&!r.p.sticker)){const p=r.p;const study=String(p.study||'').toUpperCase();const st0=studies.find(x=>x.no.toUpperCase()===study);const chem=p.kind==='chem';
+      // 화학물질확인명세서 · 신고서는 연구번호 없이 품목명으로 연결 → 고객사만 있으면 됨
+      const st=chem?{cust:st0?st0.cust:obCust(p),no:st0?st0.no:null}:st0;
+      if(!st)return err(`${r.name}: 연구번호를 넣어 주세요 (등록된 연구여야 합니다)`);if(chem&&!st.cust)return err(`${r.name}: 고객사를 골라 주세요`);
       const sf=String(p.sf||'').toUpperCase(),s2=String(p.st||p.sf||'').toUpperCase();
       const row={kind:p.kind,customer_id:st.cust,study:st.no,items:[{desc:p.desc||p.product||OTH[p.kind].n,qty:p.qty||null},...(p.alias?[{desc:p.alias,qty:null}]:[])],qty:p.qty||null,status:(p.approval||p.certNo)?'발급':'신청',
         apply_no:p.apply||null,cert_no:p.certNo||null,approval_no:p.approval||null,issued:/^\d{4}-\d{2}-\d{2}$/.test(p.issued||'')?p.issued:null,
@@ -4561,7 +4564,7 @@ async function othBulkSave(){const er=document.getElementById('obErr');const err
       sv.forEach(x=>{if(row.approval_no)ids.push(x.id)});n++}
     for(const s of othBulkRows.filter(r=>r.p&&r.p.sticker&&r.toOther))await q(sb.from('other_certs').update({sticker_path:s.path}).eq('id',s.toOther).select('id'));
     await othLoad();if(ids.length){try{await othUpFetch(ids)}catch(e){toast('유니패스 조회는 실패했습니다: '+(e.message||e))}}
-    closeModal();toast(`전기·전파 면제확인서 ${n}건을 저장했습니다`);S.ctTab='other';render()}
+    const nc=othBulkRows.filter(r=>r.p&&!r.p.sticker&&r.p.kind==='chem').length;closeModal();toast(`${nc?`화학물질확인명세서 ${nc}건`:''}${nc&&n>nc?' · ':''}${n>nc?`전기·전파 면제확인서 ${n-nc}건`:''}을 저장했습니다${nc?' · 품목명이 같은 운송장에 자동으로 연결됩니다':''}`);S.ctTab=nc===n?'chem':'other';render()}
   catch(e){err(/other_certs|relation/i.test(e.message)?'upgrade-48·49.sql을 먼저 실행해 주세요':e.message)}}
 
 // 요건 메일 표 줄 · 첨부
