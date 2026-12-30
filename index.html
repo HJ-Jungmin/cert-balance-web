@@ -3422,7 +3422,7 @@ function invItemsDetail(i,all){const ed=canEdit(i.cust);const uq=a=>[...new Set(
   const host=all.find(x=>x.nonreq&&x.nonreq.length)||i;const st=othState(i);
   const nr=(host.nonreq||[]).map((x,k)=>({...x,k})).filter(x=>!x.req&&!nrSkip(x)).sort((a,b)=>(a.i>=0?a.i:1e6+a.k)-(b.i>=0?b.i:1e6+b.k));
   const nrRow=x=>{const ks=nrKinds(x);const unk=!x.known&&!x.kind&&!nrSrc(x);
-    const stp=ks.map(k=>{const g=st[k];if(!g)return '';const its=new Set([nrTerm(x.desc)]);const cs=g.certs.filter(o=>!(o.items||[]).length||(o.items||[]).some(y=>its.has(nrTerm(y.desc))));
+    const stp=ks.map(k=>{const g=st[k];if(!g)return '';const cs=g.certs.filter(o=>othCovers(o,g.items).some(y=>nrTerm(y.desc)===nrTerm(x.desc)));
       const lab=cs.some(o=>o.status==='발급')?'<span class="pill p-g">발급</span>':cs.length?'<span class="pill p-n">발급 대기</span>':othCands(i,k).length?'<span class="pill p-n">미리 신청함 · 연결 필요</span>':`<span class="pill ${OTH[k].c}">신청 필요</span>`;
       return `<div class="sm">${OTH[k].n} ${lab}${cs.length?` <span class="mono muted">${cs.map(o=>esc(othNo(o))).join(', ')}</span>`:''}</div>`}).join('');
     return `<div class="rv-li dt-li${unk?' nr-unk':''}"><div class="rv-nm">${esc(x.desc)}${x.hs?` <span class="mono muted sm">HS ${esc(x.hs)}</span>`:''}${unk?' <span class="pill p-w" style="font-size:10.5px">요건 고르기</span>':''}</div>
@@ -4337,7 +4337,7 @@ const othNo=o=>o.applyNo?`신청 ${o.applyNo}`:o.approvalNo?`승인 ${o.approval
 // 이 운송장에 아직 연결 안 된, 미리 신청·발급한 확인서 (같은 고객사 · 같은 연구 · 품명이 맞는 것 먼저)
 function othCands(i,k){const s=othState(i);const studs=[...new Set(nrSibs(i).map(x=>x.study).filter(Boolean))];
   const all=others.filter(o=>o.kind===k&&o.cust===i.cust&&!othSameAwb(o,i)&&!chemMatch(o,i)&&(k==='chem'||!o.study||!studs.length||studs.some(sn=>String(o.study).includes(sn)))&&!(o.up&&o.up.remain===0)&&(k==='chem'||!(o.awbs||[]).length||o.up&&o.up.remain>0));
-  const its=new Set(((s[k]||{}).items||[]).map(x=>nrTerm(x.desc)));const hit=all.filter(o=>(o.items||[]).some(y=>its.has(nrTerm(y.desc))));
+  const g=s[k]||{};const pend=(g.pending&&g.pending.length?g.pending:g.items)||[];const hit=all.filter(o=>(o.items||[]).some(y=>pend.some(x=>othHit(y.desc,x.desc))));
   return (hit.length?hit:all).sort((a,b)=>String(a.applyNo||a.approvalNo).localeCompare(String(b.applyNo||b.approvalNo)))}
 const othCertsOf=i=>others.filter(o=>othSameAwb(o,i)||chemMatch(o,i));
 // 이 운송장에서 적합성평가·전기용품 요건이 붙은 품목 (같은 품명은 한 번)
@@ -4345,10 +4345,15 @@ function othItems(i){const seen=new Map();for(const v of nrSibs(i))for(const x o
 // 요건별 진행: {conf:{items:[...], certs:[...], st:'발급'|'신청'|'신청 필요'}}
 function othState(i){const out={};for(const x of othItems(i)){(out[x.kind]=out[x.kind]||{items:[],certs:[]}).items.push(x)}
   for(const o of othCertsOf(i)){(out[o.kind]=out[o.kind]||{items:[],certs:[]}).certs.push(o)}
-  for(const k in out){const g=out[k];const its=new Set(g.items.map(x=>nrTerm(x.desc)));const terms=o=>{const t=(o.items||[]).map(y=>nrTerm(y.desc)).filter(t=>its.has(t));return t.length?t:[...its]};
+  for(const k in out){const g=out[k];const terms=o=>othCovers(o,g.items).map(x=>nrTerm(x.desc));
     const cov=new Set(g.certs.filter(o=>o.status==='발급').flatMap(terms));const app=new Set(g.certs.flatMap(terms));
     g.pending=g.items.filter(x=>!cov.has(nrTerm(x.desc)));g.st=!g.pending.length?'발급':g.pending.every(x=>app.has(nrTerm(x.desc)))?'신청':'신청 필요'}
   return out}
+// 확인서 품목 ↔ 인보이스 품목: 「SF650」 ↔ 「Bluebird SF650 (incl.accessories)」 처럼 포함되거나 모델 기호(숫자 섞인 단어)가 같으면 같은 품목 (12-30)
+const othToks=t=>String(t||'').toLowerCase().split(/[^0-9a-z]+/).filter(w=>w.length>=3&&/\d/.test(w));
+function othHit(cd,inv){const a=chemKey(cd),b=chemKey(inv);if(!a||!b)return false;if(a===b||(a.length>=4&&b.includes(a))||(b.length>=4&&a.includes(b)))return true;const B=new Set(othToks(inv));return othToks(cd).some(w=>B.has(w))}
+// 이 확인서가 덮는 인보이스 품목: 품명이 맞는 품목만 · 품명이 하나도 안 맞으면 품목이 하나뿐일 때만 그 품목 (여러 품목에 한 장이 다 붙던 문제)
+function othCovers(o,items){if(!(o.items||[]).length)return items.length===1?items:[];const h=items.filter(x=>o.items.some(y=>othHit(y.desc,x.desc)));return h.length?h:items.length===1?items:[]}
 const othPending=i=>Object.values(othState(i)).some(g=>g.st!=='발급');
 function othPills(i){const s=othState(i);return Object.entries(s).map(([k,g])=>`<span class="pill ${g.st==='발급'?'p-g':g.st==='신청'?'p-n':OTH[k].c}" title="${esc(OTH[k].full)} · ${esc(g.items.map(x=>x.desc).join(', '))}">${OTH[k].n} ${g.st==='발급'?'✓':g.st==='신청'?'발급 대기':'신청 필요'}${g.items.length>1?' '+g.items.length:''}</span>`).join(' ')}
 const stRange=o=>o.stFrom?`${o.stFrom}${o.stTo&&o.stTo!==o.stFrom?' ~ '+o.stTo:''}${o.stN?` (${o.stN}장)`:''}`:'';
@@ -4663,8 +4668,13 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.clas
 document.addEventListener('drop',e=>{if(S.view!=='inbox')return;e.preventDefault();document.body.classList.remove('ibover');const fl=e.dataTransfer&&e.dataTransfer.files[0];if(fl)ibRead(fl)});
 
 const VIEWS={dashboard:vDashboard,todo:vTodo,inbox:vInbox,flow:vFlow,certs:vCerts,unipass:vUnipass,items:vItems,log:vLog,kpi:vKpi,users:vUsers,perms:vPerms,customers:vCustomers,mtpl:vMailTpl,calendar:vCalendar,mail:vMail};
+const scPath=(el,root)=>{const p=[];while(el&&el!==root){p.unshift([...el.parentNode.children].indexOf(el));el=el.parentNode}return p};
+const scFind=(p,root)=>{let el=root;for(const k of p){el=el&&el.children[k];if(!el)return null}return el};
 function render(){if(DB)NOW=new Date();if(!can(S.view))S.view='dashboard';if(S.cust&&!visCust().some(c=>c.id===S.cust))S.cust=null;
-  renderNav();tabEnsure();document.getElementById('main').innerHTML=tabBar()+VIEWS[S.view]();tabSave();
+  // 다시 그려도 보던 자리 유지: 같은 화면이면 창 · 표(.tw 등) 스크롤 위치를 되살림 (차감 실행 뒤 맨 위로 가던 문제 · 12-30)
+  const mainEl=document.getElementById('main');const sameV=S._rv===S.view+'|'+S.tab;const sc=sameV?[...mainEl.querySelectorAll('.tw,.cx-list,.ev-pages,[style*="overflow"]')].filter(el=>el.scrollTop>0||el.scrollLeft>0).map(el=>({p:scPath(el,mainEl),t:el.scrollTop,l:el.scrollLeft})):[];const wy=window.scrollY;
+  renderNav();tabEnsure();mainEl.innerHTML=tabBar()+VIEWS[S.view]();tabSave();S._rv=S.view+'|'+S.tab;
+  if(sameV){for(const x of sc){const el=scFind(x.p,mainEl);if(el){el.scrollTop=x.t;el.scrollLeft=x.l}}if(Math.abs(window.scrollY-wy)>2)window.scrollTo(0,wy)}
   if(S.openShip){const x=invoices.find(v=>v.id===S.openShip);S.openShip=null;if(x&&x.status==='발급 필요')setTimeout(()=>openShipReg(x),0)}
   if(DB&&S.view==='todo'&&!S.cgBusy&&Date.now()-(S.cgAuto||0)>10*6e4){S.cgAuto=Date.now();setTimeout(()=>cgRun(false),800)}}
 
