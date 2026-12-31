@@ -3344,11 +3344,15 @@ function openShipReg(i){if(!i)return;const SRS=['발급 필요','발급 신청',
   <div class="sr-steps">${dot(1,'사이트 신청')}<i></i>${dot(2,'승인 대기')}<i></i>${dot(3,'등록·차감')}</div>
   ${rows.map(x=>issueHint(x,true)?`<div class="sr-iss"><span class="sm">${esc(shortModel(x.model||''))} × ${x.qty??'—'}</span>${issueHint(x,true)}</div>`:'').join('')}
   <section class="sr-box"><h4 class="dt-h">① 신청 ${tip('이 운송장의 면제확인서를 사이트에서 신청했으면 작성관리번호를 넣고 「신청함으로 표시」를 누르세요. 차감은 하지 않고 「발급 신청」 상태로 둡니다. 승인통보가 나면 매시간 동기화로 자동 등록·차감됩니다.')}</h4>
-  ${ap?`<p class="note" style="margin:0"><span class="pill p-a">${esc(site?site.name:'사이트')} ${esc(ap.applyState||'신청함')}</span> 작성관리번호 <b class="mono">${esc(ap.applyMgmt)}</b>${ap.applyAt?` · ${fdt(ap.applyAt)} 신청 표시`:''}${ap.applyChecked?` · 상태 확인 ${fdt(ap.applyChecked)}`:` · 상태는 다음 동기화(1시간마다) 때 가져옵니다`}</p>
-     <div class="bar" style="margin:0">${site?`<a class="btn sm" href="${site.url}" target="_blank" rel="noopener">${esc(site.name)} 열기 ↗</a>`:''}<span class="grow"></span><button class="btn sm" data-act="srApplyCancel" data-id="${i.id}">신청 표시 취소</button></div>`
-   :`<div class="bar" style="margin:0;align-items:flex-end">${site?`<a class="btn sm" href="${site.url}" target="_blank" rel="noopener">${esc(site.name)}에서 신청 ↗</a>`:''}
-     <label class="grow" style="display:flex;flex-direction:column;gap:4px"><span class="sm">작성관리번호</span><input id="srApplyNo" placeholder="예: RKCTD260120-C-8824340"></label>
-     <button class="btn pri" data-act="srApply" data-id="${i.id}">신청함으로 표시</button></div>`}
+  ${(()=>{// 품목별로 신청 (한 운송장에 면제확인서 여러 건 · 12-31): 신청한 묶음은 작성관리번호별로, 아직 안 한 품목은 체크해서 표시
+    const done=rows.filter(x=>x.status==='발급 신청'),left=rows.filter(x=>x.status!=='발급 신청');const grp=new Map();done.forEach(x=>{const k=x.applyMgmt||'';if(!grp.has(k))grp.set(k,[]);grp.get(k).push(x)});
+    return `${[...grp.entries()].map(([no,xs])=>{const a=xs[0];return `<div class="sr-ap" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill p-a">${esc(site?site.name:'사이트')} ${esc(a.applyState||'신청함')}</span> 작성관리번호 <b class="mono">${esc(no||'—')}</b>${a.applyAt?` <span class="muted sm">· ${fdt(a.applyAt)} 신청 표시</span>`:''}${a.applyChecked?` <span class="muted sm">· 상태 확인 ${fdt(a.applyChecked)}</span>`:''}<span class="grow"></span><button class="btn sm" data-act="srApplyCancel" data-id="${i.id}" data-ids="${xs.map(x=>x.id).join(',')}">이 신청 취소</button></div>
+      <div class="sm" style="margin-top:4px">${xs.map(x=>`${esc(shortModel(x.model||''))} × ${x.qty??'—'}`).join(' · ')}</div></div>`}).join('')}
+    ${left.length?`<div class="sm muted" style="margin:${done.length?'6px':'0'} 0 4px">${done.length?'아직 신청 표시 안 한 품목 — 다른 작성관리번호로 따로 신청했으면 골라서 표시하세요':'이번에 신청한 품목을 고르세요 · 품목마다 따로 신청했으면 한 건씩 나눠 표시합니다'}</div>
+      <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:6px">${left.map(x=>`<label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="sr-ap-x" value="${x.id}" ${done.length?'':'checked'}>${esc(shortModel(x.model||''))} × ${x.qty??'—'} ${pill(x.status)}</label>`).join('')}</div>
+      <div class="bar" style="margin:0;align-items:flex-end">${site?`<a class="btn sm" href="${site.url}" target="_blank" rel="noopener">${esc(site.name)}에서 신청 ↗</a>`:''}
+      <label class="grow" style="display:flex;flex-direction:column;gap:4px"><span class="sm">작성관리번호 <span class="muted">(또는 신청번호)</span></span><input id="srApplyNo" placeholder="예: RKCTD260120-${esc(i.bl||'')}"></label>
+      <button class="btn pri" data-act="srApply" data-id="${i.id}">고른 품목 신청함으로 표시</button></div>`:`<div class="bar" style="margin:0">${site?`<a class="btn sm" href="${site.url}" target="_blank" rel="noopener">${esc(site.name)} 열기 ↗</a>`:''}</div>`}`})()}
   </section>
   <section class="sr-box"><h4 class="dt-h">② 발급된 면제확인서 등록 <span class="muted sm">· 승인통보 후</span> ${tip('보통은 동기화(1시간마다)가 승인된 면제확인서를 자동으로 등록·차감합니다. 「지금 가져오기」를 누르면 수집기 PC가 1분 안에 바로 확인합니다. PDF를 올려 직접 등록할 수도 있습니다.')}</h4>
   ${DB&&site?`<div class="bar" style="margin:0"><button class="btn sm pri" data-act="srSyncNow" data-id="${i.id}" title="수집기 PC가 1분 안에 ${esc(site.name)}를 확인해 승인됐으면 자동으로 등록·차감합니다">${esc(site.name)}에서 지금 가져오기</button><span class="muted sm" id="srSyncSt"></span></div>`:''}
@@ -3387,11 +3391,14 @@ async function srSyncNow(d){const i=invoices.find(x=>x.id===+d.id);if(!i)return;
 // 면제확인서 PDF에서 작성관리번호·면제번호(요건승인번호)·발급일 읽기
 function srApply(d){const i=invoices.find(x=>x.id===+d.id);const no=((document.getElementById('srApplyNo')||{}).value||'').trim();
   if(!no){toast('작성관리번호를 넣어 주세요');const el=document.getElementById('srApplyNo');if(el)el.focus();return}
-  if(DB)return dbRun(async()=>{const n=await q(sb.rpc('mark_ship_applied',{p_inv:i.id,p_mgmt:no}));closeModal();toast(`「발급 신청」으로 표시했습니다 (${n}줄) · 승인통보가 나면 자동으로 등록·차감됩니다`)});
-  const sib=i.bl?invoices.filter(x=>x.carrier===i.carrier&&x.bl===i.bl&&x.cust===i.cust&&['발급 필요','차감 대기','잔량 부족','확인서 없음','발급 신청'].includes(x.status)):[i];
+  const ids=[...document.querySelectorAll('.sr-ap-x:checked')].map(e=>+e.value);if(!ids.length)return toast('신청한 품목을 하나 이상 골라 주세요');
+  const reopen=()=>{const n=invoices.find(x=>x.id===i.id);if(n&&invoices.some(x=>x.carrier===i.carrier&&x.bl===i.bl&&['발급 필요','차감 대기','잔량 부족','확인서 없음'].includes(x.status)))openShipReg(n)};
+  if(DB)return dbRun(async()=>{let n;try{n=await q(sb.rpc('mark_rows_applied',{p_ids:ids,p_mgmt:no}))}catch(e){throw new Error(/mark_rows_applied|function/i.test(e.message)?'품목별 신청 표시는 upgrade-91.sql을 먼저 실행해 주세요':e.message)}
+    closeModal();toast(`${n}개 품목을 「발급 신청」(${no})으로 표시했습니다 · 승인통보가 나면 자동으로 등록·차감됩니다`);setTimeout(reopen,400)});
+  const sib=invoices.filter(x=>ids.includes(x.id));
   sib.forEach(x=>Object.assign(x,{status:'발급 신청',applyMgmt:no,applyState:'신청함',applyAt:iso(NOW),note:`수입요건면제확인서 신청 중 · 작성관리번호 ${no}`}));closeModal();toast('「발급 신청」으로 표시했습니다');render()}
-function srApplyCancel(d){const i=invoices.find(x=>x.id===+d.id);if(!i||!confirm('신청 표시를 취소하고 「발급 필요」로 되돌릴까요?'))return;
-  if(DB)return dbRun(async()=>{await q(sb.rpc('cancel_ship_applied',{p_inv:i.id}));closeModal();toast('신청 표시를 취소했습니다')});
+function srApplyCancel(d){const i=invoices.find(x=>x.id===+d.id);const ids=String(d.ids||'').split(',').filter(Boolean).map(Number);if(!i||!confirm(ids.length?'이 신청 표시를 취소하고 해당 품목을 「발급 필요」로 되돌릴까요?':'신청 표시를 취소하고 「발급 필요」로 되돌릴까요?'))return;
+  if(DB)return dbRun(async()=>{if(ids.length){try{await q(sb.rpc('cancel_rows_applied',{p_ids:ids}))}catch(e){if(!/cancel_rows_applied|function/i.test(e.message))throw e;await q(sb.rpc('cancel_ship_applied',{p_inv:i.id}))}}else await q(sb.rpc('cancel_ship_applied',{p_inv:i.id}));closeModal();toast('신청 표시를 취소했습니다')});
   invoices.filter(x=>x.status==='발급 신청'&&(x.id===i.id||(i.bl&&x.bl===i.bl&&x.carrier===i.carrier))).forEach(x=>Object.assign(x,{status:'발급 필요',applyMgmt:'',applyState:'',applyAt:null}));closeModal();render()}
 async function srFromPdf(files){const f=files&&files[0];if(!f)return;let t='';try{t=await pdfText(f,3)}catch(e){toast('PDF를 읽지 못했습니다');return}
   const one=t.replace(/\s+/g,' ');const set=(id,v)=>{const el=document.getElementById(id);if(el&&v){el.value=v;el.classList.add('lowc')}};
