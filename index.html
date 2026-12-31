@@ -3361,7 +3361,9 @@ function openShipReg(i){if(!i)return;const SRS=['발급 필요','발급 신청',
   </div>
   <div class="tw"><table><thead><tr><th>연구번호</th><th>모델</th><th class="num">인보이스 수량</th><th>시험용의료기기확인서 (발급 가능 잔량)</th><th class="num">면제 수량</th></tr></thead><tbody>${rows.map(x=>{const cs=certsFor(x.study,x.model);
     return `<tr data-sr="${x.id}"><td class="mono">${esc(x.study)}</td><td class="wrapc">${esc(x.model)}</td><td class="num mono">${x.qty??''}</td>
-    <td>${cs.length?`<select class="sr-cert" aria-label="확인서 선택"><option value="">자동 (잔량 충분·종료일 빠른 것)</option>${cs.map(c=>`<option value="${esc(c.no)}">${esc(certLabel(c.no))} · 잔량 ${certLeft(c)} · ~${c.end}</option>`).join('')}</select>`:'<span style="color:var(--crit)">확인서 없음</span>'}</td>
+    <td>${(()=>{const oth=certs.filter(c=>c.study===x.study&&!cs.includes(c)&&certLeft(c)>0);const op=c=>`<option value="${esc(c.no)}">${esc(certLabel(c.no))} · ${esc(c.model)} · 잔량 ${certLeft(c)} · ~${c.end}</option>`;
+      // 면제확인서가 인보이스와 다른 모델명(예: 인보이스 Q1 - IRR ↔ 면제확인서 Q - IRR)으로 발급된 경우 같은 연구의 다른 확인서도 고를 수 있게 (12-31)
+      return cs.length||oth.length?`<select class="sr-cert" aria-label="확인서 선택">${cs.length?`<option value="">자동 (잔량 충분·종료일 빠른 것)</option>${cs.map(op).join('')}`:'<option value="">확인서를 골라 주세요</option>'}${oth.length?`<optgroup label="같은 연구의 다른 모델 확인서 (면제확인서에 적힌 모델로)">${oth.map(op).join('')}</optgroup>`:''}</select>`:'<span style="color:var(--crit)">확인서 없음</span>'})()}</td>
     <td class="num"><input class="sr-q" type="number" min="1" value="${x.qty??''}" style="width:80px"></td></tr>`}).join('')}</tbody></table></div>
   <p class="note" id="srErr" style="margin:0;color:var(--crit)" hidden></p>
   <div class="bar" style="margin:0"><span class="grow"></span><button class="btn" data-act="close">닫기</button><button class="btn pri" data-act="srSave" data-id="${i.id}" title="요건승인번호까지 받은 뒤(승인통보 후) 누르세요">등록하고 차감</button></div></section>`,'wide');srSyncShow()}
@@ -3407,13 +3409,13 @@ async function srSave(d){const i=invoices.find(x=>x.id===+d.id);const g=id=>(doc
   if(v.doc&&!/^[0-9A-Z]{15,16}$/i.test(v.doc))return fail('요건승인번호는 15~16자리입니다');
   const rows=[...document.querySelectorAll('[data-sr]')].map(tr=>{const x=invoices.find(y=>y.id===+tr.dataset.sr);return {x,cert:(tr.querySelector('.sr-cert')||{}).value||'',qty:+tr.querySelector('.sr-q').value}});
   if(rows.some(r=>!(r.qty>0)))return fail('면제 수량을 확인해 주세요');
-  for(const r of rows){const cs=certsFor(r.x.study,r.x.model);const pick=r.cert?cs.filter(c=>c.no===r.cert):cs;if(!pick.some(c=>certLeft(c)>=r.qty))return fail(`${r.x.model}: 확인서 발급 가능 잔량이 ${r.qty}개보다 적습니다`)}
+  for(const r of rows){const cs=certsFor(r.x.study,r.x.model);const pick=r.cert?certs.filter(c=>c.no===r.cert):cs;if(!pick.length)return fail(`${r.x.model}: 확인서를 골라 주세요`);if(!pick.some(c=>certLeft(c)>=r.qty))return fail(`${r.x.model}: 확인서 발급 가능 잔량이 ${r.qty}개보다 적습니다`)}
   const files=[...((document.getElementById('srPdf')||{}).files||[])];
   if(DB){const dir=String(i.pdfPath||`${i.carrier}/${i.bl||i.id}/x`).split('/').slice(0,-1).join('/');const safe=n=>n.replace(/[^A-Za-z0-9_.\-]/g,'_');
     return dbRun(async()=>{let pdf='';for(const f of files){const path=`${dir}/exempt/${Date.now()}_${safe(f.name)}`;const up=await sb.storage.from('invoices').upload(path,f,{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error;pdf=pdf||path}
       const ids=await q(sb.rpc('register_ship_exempts',{p_inv:i.id,p_rows:rows.map(r=>({model:r.x.model,qty:r.qty,mgmt_no:v.no,doc_no:v.doc,issued:v.iss,expiry:v.exp,cert_no:r.cert,source:files.length?'upload':'manual',pdf_path:pdf}))}));
       rows.forEach(r=>track('deduct',r.x));closeModal();toast(`면제확인서 ${ids.length}건을 등록하고 차감했습니다`)})}
-  for(const r of rows){const cs=certsFor(r.x.study,r.x.model);const c=(r.cert?cs.filter(z=>z.no===r.cert):cs).filter(z=>certLeft(z)>=r.qty).sort((a,b)=>a.end.localeCompare(b.end))[0];
+  for(const r of rows){const cs=certsFor(r.x.study,r.x.model);const c=(r.cert?certs.filter(z=>z.no===r.cert):cs).filter(z=>certLeft(z)>=r.qty).sort((a,b)=>a.end.localeCompare(b.end))[0];
     const id=v.no+(rows.length>1?` (${r.x.model.slice(0,20)})`:'');if(exempts.some(e=>e.id===id))return fail('이미 등록된 면제확인서입니다: '+id);
     const exp=v.exp||(()=>{const t=new Date(v.iss);t.setFullYear(t.getFullYear()+1);t.setDate(t.getDate()-1);return ymd(t)})();
     exempts.push({id,cert:c.no,qty:r.qty,used:r.qty,issued:v.iss,expiry:exp<c.end?exp:c.end,docNo:v.doc,invId:r.x.id,awb:r.x.bl,source:files.length?'upload':'manual'});
